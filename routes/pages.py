@@ -16,12 +16,16 @@ PAGES = {
     "/soft-constraints.html": "rules/soft_constraints.html",
     "/generator.html": "scheduling/generator.html",
     "/schedule.html": "scheduling/schedule.html",
-    "/room-fitting.html": "scheduling/room_fitting.html",
     "/semesters.html": "master_data/semesters.html",
     "/student-groups.html": "master_data/student_groups.html",
     "/time-slots.html": "master_data/time_slots.html",
     "/programs.html": "master_data/programs.html",
     "/validation.html": "scheduling/validation.html",
+    "/audit.html": "core/audit.html",
+    "/vacancy.html": "master_data/vacancy.html",
+    "/teacher-workload.html": "core/teacher_workload.html",
+    "/room-utilization.html": "core/room_utilization.html",
+    "/student-gaps.html": "core/student_gaps.html",  # ★ 新增
 }
 
 

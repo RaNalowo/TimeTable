@@ -6,31 +6,48 @@
   <title>Manage Student Groups</title>
   <link rel="stylesheet" href="/static/css/base.css" />
   <style>
-
     form#groupForm {
-      display: grid; gap: 12px;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      column-gap: 16px;
+      row-gap: 4px;
       align-items: start;
     }
-    
-    input, select {
-      padding: 8px 10px; border: 1px solid #ccc;
-      border-radius: 6px; font-size: 14px; width: 100%; height: 38px;
-    }
-    input:disabled, select:disabled { background: #e5e7eb; cursor: not-allowed; }
-    input.input-error, select.input-error { border: 2px solid #dc2626; }
-    button[type="submit"] {
-      padding: 9px 14px; background: #2563eb; color: #fff;
-      border: none; border-radius: 6px; cursor: pointer; height: 38px;
-    }
+    form#groupForm .btn { width: 200px; height: 46px; grid-column: 1 / -1; margin-top: 8px; }
 
-    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
-    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #eee; }
-    th { background: #f9fafb; font-weight: 600; }
-    .badge { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; background: #e0e7ff; color: #3730a3; }
-    .badge-dept { background: #fef3c7; color: #92400e; }
-    .badge-track { background: #dcfce7; color: #166534; }
+    #accessMsg { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+    #accessMsg:empty { display: none; }
+    #countLabel { font-size: 13px; font-weight: 600; color: var(--muted); }
+    .filter-input { max-width: 300px; margin-bottom: 16px; }
+    .empty-row { color: var(--muted); }
+    .override-tag { color: var(--danger); font-size: 11px; }
 
+    /* Table: fits the page, no horizontal scroll */
+    .panel table { table-layout: fixed; width: 100%; }
+    .panel table th,
+    .panel table td { padding: 12px 8px; vertical-align: top; overflow-wrap: anywhere; }
+    .panel table th { font-size: 11px; letter-spacing: 0.03em; line-height: 1.3; }
+
+    .panel table th:nth-child(1), #groupTable td:nth-child(1) { width: 12%; }
+    .panel table th:nth-child(2), #groupTable td:nth-child(2) { width: 17%; }
+    .panel table th:nth-child(3), #groupTable td:nth-child(3) { width: 9%; }
+    .panel table th:nth-child(4), #groupTable td:nth-child(4) { width: 18%; }
+    .panel table th:nth-child(5), #groupTable td:nth-child(5) { width: 9%; }
+    .panel table th:nth-child(6), #groupTable td:nth-child(6) { width: 11%; }
+    .panel table th:nth-child(7), #groupTable td:nth-child(7) { width: 9%; }
+    .panel table th:nth-child(8), #groupTable td:nth-child(8) { width: 15%; }
+
+    #groupTable .badge { white-space: normal; border-radius: 10px; padding: 4px 9px; line-height: 1.35; }
+    #groupTable .btn-edit,
+    #groupTable .btn-del { margin: 0 4px 4px 0; padding: 6px 10px; }
+
+    @media (max-width: 1000px) {
+      form#groupForm { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      form#groupForm { grid-template-columns: 1fr; }
+      form#groupForm .btn { width: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -40,24 +57,24 @@
 
       <header>
         <h1>Manage Student Groups</h1>
-        <span id="countLabel" style="font-size:13px; color:#666;"></span>
+        <span id="countLabel"></span>
       </header>
 
       <div class="panel" id="formPanel" style="display:none;">
         <h2 id="formTitle">Add Student Group</h2>
         <form id="groupForm" novalidate>
           <div class="form-field">
-            <input id="group_code" placeholder="Group code (e.g., IS-23-AI)" />
+            <input id="group_code" placeholder="Group code (e.g., IS-23-AI)" required />
             <div class="field-msg" id="group_codeMsg"></div>
           </div>
           <div class="form-field">
-            <select id="department" onchange="onDepartmentChange()">
+            <select id="department" onchange="onDepartmentChange()" required>
               <option value="">-- Select department --</option>
             </select>
             <div class="field-msg" id="departmentMsg"></div>
           </div>
           <div class="form-field">
-            <select id="program" onchange="onGroupProgramChange()">
+            <select id="program" onchange="onGroupProgramChange()" required>
               <option value="">-- Select program --</option>
             </select>
             <div class="field-msg" id="programMsg"></div>
@@ -73,29 +90,27 @@
             <div class="field-msg" id="year_overrideMsg"></div>
           </div>
           <div class="form-field">
-            <input id="student_count" type="text" inputmode="numeric" placeholder="Student count" />
+            <input id="student_count" type="text" inputmode="numeric" placeholder="Student count" required />
             <div class="field-msg" id="student_countMsg"></div>
           </div>
           <div class="form-field">
-            <label for="sub_group_count">Practice/lab subgroups</label>
-            <input id="sub_group_count" type="number" min="1" value="3" />
+            <input id="sub_group_count" type="number" min="1" value="3" placeholder="Practice/lab subgroups" />
+            <div class="field-msg" id="sub_group_countMsg"></div>
           </div>
-          <button type="submit" id="formSubmitBtn">Save Group</button>
+          <button type="submit" id="formSubmitBtn" class="btn">Save Group</button>
         </form>
-        <p id="formMsg" style="font-size:13px;"></p>
       </div>
 
       <div class="panel">
         <h2>Student Group Directory</h2>
-        <p id="accessMsg" style="font-size:13px;color:#888;"></p>
-        <input id="groupFilter" placeholder="Filter groups..." oninput="filterGroups()"
-               style="margin-bottom:8px; padding:6px 10px; width:240px; border:1px solid #ccc; border-radius:6px;" />
+        <p id="accessMsg"></p>
+        <input id="groupFilter" class="filter-input" placeholder="Filter groups..." oninput="filterGroups()" />
         <table>
           <thead>
             <tr>
               <th>Group Code</th>
               <th>Program</th>
-              <th>Track</th>       <!-- ★ 补上这一列 -->
+              <th>Track</th>
               <th>Department</th>
               <th>Enrolled</th>
               <th>Current Year</th>

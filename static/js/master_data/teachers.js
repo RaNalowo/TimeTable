@@ -1,14 +1,9 @@
 // static/js/master_data/teachers.js
 // Page script.
-// Plain script (no modules): functions stay global because the HTML uses inline onclick="..." handlers.
-// Shared helpers: core/api.js, core/ui.js, core/sidebar.js. Split out of the former static/app.js.
 
 let editingTeacherId = null;
-
 let isAdminTeacher = false;
-
 let allCoursesForTeacher = [];
-
 let selectedTeacherCourses = [];
 
 function renderSelectedCourses() {
@@ -16,9 +11,9 @@ function renderSelectedCourses() {
   if (!container) return;
 
   container.innerHTML = selectedTeacherCourses.map(c => `
-    <div class="tag" style="display:inline-flex; align-items:center; background:#e0e7ff; color:#3730a3; padding:4px 10px; border-radius:16px; font-size:13px; font-weight:600; border:1px solid #c7d2fe;">
-      ${c.code} - ${c.name}
-      <span class="tag-close" onclick="removeCourseTag('${c.code}')" style="margin-left:8px; cursor:pointer; font-size:16px; line-height:1; color:#dc2626;">&times;</span>
+    <div class="tag">
+      ${escapeHTML(c.code)} - ${escapeHTML(c.name)}
+      <span class="tag-close" onclick="removeCourseTag('${c.code}')">&times;</span>
     </div>
   `).join("");
 }
@@ -38,39 +33,41 @@ function addCourseTag(code, name) {
   if (suggest) suggest.style.display = "none";
 }
 
-function validateTeacherField(fieldId) {
-  const el = document.getElementById(fieldId);
-  const msg = document.getElementById(fieldId + "Msg");
-  if (!el || !msg) return true;
+// Required-ness is declared in the HTML (`required`); this adds the format rules.
+function validateTeacherForm() {
+  const form = document.getElementById("teacherForm");
+  let ok = validateRequired(form);
 
-  const v = el.value.trim();
-  let err = "";
-
-  if (fieldId === "full_name" && !v) err = "Full name is required.";
-  if (fieldId === "email") {
-    if (!v) err = "Email is required.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) err = "Enter a valid email address.";
+  const emailEl = document.getElementById("email");
+  const email = emailEl.value.trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    setFieldError(emailEl, "Enter a valid email address.");
+    ok = false;
   }
-  if (fieldId === "department" && !v) err = "Department is required.";
-  if (fieldId === "max_weekly_hours") {
-    if (!v) err = "Max weekly hours is required.";
-    else {
-      const n = parseInt(v, 10);
-      if (isNaN(n) || n < 1 || n > 40) err = "Max weekly hours must be between 1 and 40.";
+
+  const hourRules = [
+    ["max_weekly_hours", 40, "Max weekly hours must be between 1 and 40."],
+    ["max_daily_hours", 12, "Max daily hours must be between 1 and 12."],
+  ];
+  hourRules.forEach(([id, max, text]) => {
+    const el = document.getElementById(id);
+    const v = el.value.trim();
+    if (!v) return;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > max) {
+      setFieldError(el, text);
+      ok = false;
     }
-  }
-  if (fieldId === "max_daily_hours") {
-    if (!v) err = "Max daily hours is required.";
-    else {
-      const n = parseInt(v, 10);
-      if (isNaN(n) || n < 1 || n > 12) err = "Max daily hours must be between 1 and 12.";
-    }
-  }
+  });
 
-  msg.textContent = err;
-  if (err) { el.classList.add("input-error"); return false; }
-  el.classList.remove("input-error");
-  return true;
+  return ok;
+}
+
+function setFormMsg(text, ok) {
+  const msg = document.getElementById("formMsg");
+  if (!msg) return;
+  msg.textContent = text;
+  msg.style.color = ok ? "var(--success-text)" : "var(--danger)";
 }
 
 async function initTeachersPage() {
@@ -117,12 +114,10 @@ async function initTeachersPage() {
       );
 
       if (matches.length === 0) {
-        suggestBox.innerHTML = `<div style="padding:10px; color:#888; font-size:13px;">No courses found</div>`;
+        suggestBox.innerHTML = `<div class="suggest-empty">No courses found</div>`;
       } else {
         suggestBox.innerHTML = matches.slice(0, 15).map(c => `
-          <div onclick="addCourseTag('${c.course_code}', '${c.course_name.replace(/'/g, "\\'")}')"
-               style="padding:10px; cursor:pointer; border-bottom:1px solid #eee; font-size:13px;"
-               onmouseover="this.style.background='#f3f4f6'" onmouseout="this.style.background='#fff'">
+          <div class="suggest-item" onclick="addCourseTag('${c.course_code}', '${c.course_name.replace(/'/g, "\\'")}')">
             <b>${c.course_code}</b> - ${c.course_name}
           </div>
         `).join("");
@@ -143,26 +138,13 @@ async function initTeachersPage() {
 
   const form = document.getElementById("teacherForm");
   if (form) {
-    ["full_name", "email", "department", "max_weekly_hours", "max_daily_hours"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const evt = el.tagName === "SELECT" ? "change" : "input";
-      el.addEventListener(evt, () => {
-        validateTeacherField(id);
-        const fm = document.getElementById("formMsg");
-        if (fm) fm.textContent = "";
-      });
-    });
+    form.addEventListener("input", () => setFormMsg("", true));
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const msg = document.getElementById("formMsg");
-      msg.textContent = "";
+      setFormMsg("", true);
 
-      const fields = ["full_name", "email", "department", "max_weekly_hours", "max_daily_hours"];
-      let hasErr = false;
-      fields.forEach(f => { if (!validateTeacherField(f)) hasErr = true; });
-      if (hasErr) return;
+      if (!validateTeacherForm()) return;
 
       const subjectsStr = selectedTeacherCourses.map(c => c.code).join(", ");
 
@@ -188,13 +170,11 @@ async function initTeachersPage() {
         const data = await r.json();
 
         if (!r.ok) {
-          msg.style.color = "#dc2626";
-          msg.textContent = data.detail || "Failed";
+          setFormMsg(data.detail || "Failed", false);
           return;
         }
 
-        msg.style.color = "#16a34a";
-        msg.textContent = editingTeacherId ? "Faculty updated" : "Faculty saved";
+        setFormMsg(editingTeacherId ? "Faculty updated" : "Faculty saved", true);
 
         editingTeacherId = null;
         selectedTeacherCourses = [];
@@ -202,16 +182,11 @@ async function initTeachersPage() {
         document.getElementById("formSubmitBtn").textContent = "Save Faculty";
         document.getElementById("formTitle").textContent = "Add Faculty";
         form.reset();
-
-        fields.forEach(id => {
-          const m = document.getElementById(id + "Msg"); if (m) m.textContent = "";
-          const el = document.getElementById(id); if (el) el.classList.remove("input-error");
-        });
+        clearFormErrors(form);
 
         loadTeachers();
       } catch (err) {
-        msg.style.color = "#dc2626";
-        msg.textContent = "Network error occurred.";
+        setFormMsg("Network error occurred.", false);
       }
     });
   }
@@ -226,7 +201,7 @@ async function loadTeachers() {
   if (!res.ok) { tbody.innerHTML = `<tr><td colspan="8">Failed to load faculty</td></tr>`; return; }
   const teachers = await res.json();
 
-  if (teachers.length === 0) { tbody.innerHTML = `<tr><td colspan="8" style="color:#888;">No faculty yet.</td></tr>`; return; }
+  if (teachers.length === 0) { tbody.innerHTML = `<tr><td colspan="8" class="empty-row">No faculty yet.</td></tr>`; return; }
 
   tbody.innerHTML = teachers.map(t => {
     // 把 "CSS 105, MAT 156" 变成多行显示
@@ -266,6 +241,9 @@ async function editTeacher(id) {
   const teachers = await res.json();
   const t = teachers.find(x => x.id === id);
   if (!t) return;
+
+  clearFormErrors(document.getElementById("teacherForm"));
+  setFormMsg("", true);
 
   document.getElementById("full_name").value = t.full_name;
   document.getElementById("email").value = t.email;

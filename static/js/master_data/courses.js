@@ -1,54 +1,41 @@
 // static/js/master_data/courses.js
 // Page script.
-// Plain script (no modules): functions stay global because the HTML uses inline onclick="..." handlers.
-// Shared helpers: core/api.js, core/ui.js, core/sidebar.js. Split out of the former static/app.js.
 
 let editingCourseId = null;
-
 let isAdminCourse = false;
-
 let courseDeptCache = []; // 存放 Departments 和它们的嵌套 Programs
-
 let allCoursesCache = []; // 存放所有课程，用于前端过滤
 
-function validateCourseField(fieldId) {
-  const el = document.getElementById(fieldId);
-  const msg = document.getElementById(fieldId + "Msg");
-  if (!el || !msg) return true;
+// Required-ness is declared in the HTML (`required`); this adds the number-range rules.
+function validateCourseForm() {
+  const form = document.getElementById("courseForm");
+  let ok = validateRequired(form);
 
-  const v = el.value.trim();
-  let err = "";
-
-  if (fieldId === "department" && !v) err = "Please select a department.";
-  if (fieldId === "program_id" && !v) err = "Please select a program.";
-  if (fieldId === "course_code" && !v) err = "Course code is required.";
-  if (fieldId === "course_name" && !v) err = "Course name is required.";
-
-  if (fieldId === "credits") {
-    if (!v) err = "Credits is required.";
-    else {
-      const n = parseInt(v, 10);
-      if (isNaN(n) || n < 1 || n > 30) err = "Credits must be between 1 and 30.";
+  const rules = [
+    ["credits", 1, 30, "Credits must be between 1 and 30."],
+    ["total_hours", 1, 20, "Total hours must be between 1 and 20."],
+    ["lecture_hours", 0, 20, "Must be between 0 and 20."],
+    ["practice_hours", 0, 20, "Must be between 0 and 20."],
+    ["lab_hours", 0, 20, "Must be between 0 and 20."],
+  ];
+  rules.forEach(([id, min, max, text]) => {
+    const el = document.getElementById(id);
+    const v = el.value.trim();
+    if (!v) return;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min || n > max) {
+      setFieldError(el, text);
+      ok = false;
     }
-  }
-  if (fieldId === "total_hours") {
-    if (!v) err = "Total hours is required.";
-    else {
-      const n = parseInt(v, 10);
-      if (isNaN(n) || n < 1 || n > 20) err = "Total hours must be between 1 and 20.";
-    }
-  }
-  if (["lecture_hours", "practice_hours", "lab_hours"].includes(fieldId)) {
-    if (v) {
-      const n = parseInt(v, 10);
-      if (isNaN(n) || n < 0 || n > 20) err = "Must be between 0 and 20.";
-    }
-  }
+  });
+  return ok;
+}
 
-  msg.textContent = err;
-  if (err) { el.classList.add("input-error"); return false; }
-  el.classList.remove("input-error");
-  return true;
+function setFormMsg(text, ok) {
+  const msg = document.getElementById("formMsg");
+  if (!msg) return;
+  msg.textContent = text;
+  msg.style.color = ok ? "var(--success-text)" : "var(--danger)";
 }
 
 // 联动：Department -> Program
@@ -148,32 +135,13 @@ async function initCoursesPage() {
 
   const form = document.getElementById("courseForm");
   if (form) {
-    ["course_code", "course_name", "program_id", "credits", "total_hours", "lecture_hours", "practice_hours", "lab_hours"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const evt = el.tagName === "SELECT" ? "change" : "input";
-      el.addEventListener(evt, () => {
-        validateCourseField(id);
-        const fm = document.getElementById("formMsg");
-        if (fm) fm.textContent = "";
-      });
-    });
+    form.addEventListener("input", () => setFormMsg("", true));
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const msg = document.getElementById("formMsg");
-      msg.textContent = "";
+      setFormMsg("", true);
 
-      const fields = ["course_code", "course_name", "department", "program_id", "credits", "total_hours", "lecture_hours", "practice_hours", "lab_hours"];
-      let hasError = false;
-      fields.forEach(f => {
-        if (!validateCourseField(f)) hasError = true;
-      });
-      if (hasError) {
-        msg.style.color = "#dc2626";
-        msg.textContent = "Please fix the errors above before saving.";
-        return;
-      }
+      if (!validateCourseForm()) return;
 
       const payload = {
         course_code: document.getElementById("course_code").value.trim(),
@@ -192,9 +160,8 @@ async function initCoursesPage() {
 
       const sum = payload.lecture_hours + payload.practice_hours + payload.lab_hours;
       if (sum !== payload.total_hours) {
-        msg.style.color = "#dc2626";
-        msg.textContent = `Total session hours (${sum}) do not match Total Hours (${payload.total_hours}).`;
-        ["lecture_hours", "practice_hours", "lab_hours", "total_hours"].forEach(highlightField);
+        setFieldError("total_hours", `Lecture + Practice + Lab = ${sum}, must equal Total Hours (${payload.total_hours}).`);
+        ["lecture_hours", "practice_hours", "lab_hours"].forEach(id => _fieldBox(document.getElementById(id)).classList.add("field-error"));
         return;
       }
 
@@ -209,13 +176,16 @@ async function initCoursesPage() {
       const data = await r.json();
 
       if (!r.ok) {
-        msg.style.color = "#dc2626";
-        msg.textContent = data.detail || "Failed";
+        const detail = data.detail || "Failed";
+        if (detail.toLowerCase().includes("already exists")) {
+          setFieldError("course_code", detail);
+        } else {
+          showNotice(detail, "error");
+        }
         return;
       }
 
-      msg.style.color = "#16a34a";
-      msg.textContent = editingCourseId ? "Course updated successfully" : "Course added successfully";
+      setFormMsg(editingCourseId ? "Course updated successfully" : "Course added successfully", true);
 
       editingCourseId = null;
       document.getElementById("formSubmitBtn").textContent = "Save Course";
@@ -223,13 +193,7 @@ async function initCoursesPage() {
       form.reset();
       onCourseDeptChange();
       onElectiveChange();
-
-      fields.forEach(id => {
-        const m = document.getElementById(id + "Msg");
-        if (m) m.textContent = "";
-        const el = document.getElementById(id);
-        if (el) el.classList.remove("input-error");
-      });
+      clearFormErrors(form);
 
       loadCourses();
     });
@@ -269,16 +233,16 @@ function applyCourseFilters() {
   }
 
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10" style="color:#888;">No courses found.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" class="empty-row">No courses found.</td></tr>`;
     return;
   }
 
   tbody.innerHTML = filtered.map(c => {
     const split = `${c.lecture_hours}L + ${c.practice_hours}P + ${c.lab_hours}Lab`;
     const typeBadge = c.is_elective
-        ? `<span class="badge" style="background:#dcfce7;color:#166534;">Elective</span>`
-        : `<span class="badge" style="background:#f3f4f6;color:#4b5563;">Core</span>`;
-    const trackBadge = c.track ? `<span class="badge" style="background:#fef3c7;color:#92400e;">${c.track}</span>` : "-";
+        ? `<span class="badge badge-green">Elective</span>`
+        : `<span class="badge badge-gray">Core</span>`;
+    const trackBadge = c.track ? `<span class="badge badge-indigo">${c.track}</span>` : "-";
 
     return `
       <tr>
@@ -305,6 +269,9 @@ function applyCourseFilters() {
 async function editCourse(id) {
   const c = allCoursesCache.find(x => x.id === id);
   if (!c) return;
+
+  clearFormErrors(document.getElementById("courseForm"));
+  setFormMsg("", true);
 
   let targetDept = "";
   courseDeptCache.forEach(d => {

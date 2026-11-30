@@ -1,35 +1,41 @@
 // static/js/master_data/rooms.js
 // Page script.
-// Plain script (no modules): functions stay global because the HTML uses inline onclick="..." handlers.
-// Shared helpers: core/api.js, core/ui.js, core/sidebar.js. Split out of the former static/app.js.
 
 let editingRoomId = null;
-
 let isAdmin = false;
 
-function validateRoomField(fieldId) {
-  const el = document.getElementById(fieldId);
-  const msg = document.getElementById(fieldId + "Msg");
-  if (!el || !msg) return true;
+function typeBadgeClass(t) {
+  const map = {
+    "Regular Classroom": "badge-blue",
+    "Computer Lab": "badge-sky",
+    "Lecture Hall": "badge-indigo",
+    "Seminar Room": "badge-rose"
+  };
+  return map[t] || "badge-green";
+}
 
-  const v = el.value.trim();
-  let err = "";
+// Required-ness is declared in the HTML (`required`); this adds the capacity format rule.
+function validateRoomForm() {
+  const form = document.getElementById("roomForm");
+  let ok = validateRequired(form);
 
-  if (fieldId === "building" && !v) err = "Building is required.";
-  if (fieldId === "room_code" && !v) err = "Room code is required.";
-  if (fieldId === "capacity") {
-    if (!v) err = "Capacity is required.";
-    else {
-      const n = parseInt(v, 10);
-      if (isNaN(n) || n < 1) err = "Capacity must be a positive integer.";
+  const capEl = document.getElementById("capacity");
+  const v = capEl.value.trim();
+  if (v) {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1) {
+      setFieldError(capEl, "Capacity must be a positive integer.");
+      ok = false;
     }
   }
-  if (fieldId === "room_type" && !v) err = "Room type is required.";
+  return ok;
+}
 
-  msg.textContent = err;
-  if (err) { el.classList.add("input-error"); return false; }
-  el.classList.remove("input-error");
-  return true;
+function setFormMsg(text, ok) {
+  const msg = document.getElementById("formMsg");
+  if (!msg) return;
+  msg.textContent = text;
+  msg.style.color = ok ? "var(--success-text)" : "var(--danger)";
 }
 
 async function initRoomsPage() {
@@ -64,23 +70,13 @@ async function initRoomsPage() {
 
   const form = document.getElementById("roomForm");
   if (form) {
-    ["building", "room_code", "capacity", "room_type"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.addEventListener("input", () => { validateRoomField(id); const fm = document.getElementById("formMsg"); if (fm) fm.textContent = ""; });
-      el.addEventListener("change", () => validateRoomField(id));
-    });
+    form.addEventListener("input", () => setFormMsg("", true));
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const msg = document.getElementById("formMsg");
-      msg.textContent = "";
+      setFormMsg("", true);
 
-      const okB = validateRoomField("building");
-      const okC = validateRoomField("room_code");
-      const okCap = validateRoomField("capacity");
-      const okT = validateRoomField("room_type");
-      if (!okB || !okC || !okCap || !okT) return;
+      if (!validateRoomForm()) return;
 
       const payload = {
         campus: document.getElementById("campus").value.trim() || null,
@@ -103,25 +99,20 @@ async function initRoomsPage() {
       if (!r.ok) {
         const detail = data.detail || "Failed";
         if (detail.toLowerCase().includes("already exists")) {
-          document.getElementById("room_codeMsg").textContent = detail;
-          document.getElementById("room_code").classList.add("input-error");
+          setFieldError("room_code", detail);
         } else {
-          msg.style.color = "#dc2626"; msg.textContent = detail;
+          setFormMsg(detail, false);
         }
         return;
       }
 
-      msg.style.color = "#16a34a";
-      msg.textContent = editingRoomId ? "Room updated successfully" : `Room ${data.room_code} added successfully`;
+      setFormMsg(editingRoomId ? "Room updated successfully" : `Room ${data.room_code} added successfully`, true);
 
       editingRoomId = null;
       document.getElementById("formSubmitBtn").textContent = "Save Room";
       document.getElementById("formTitle").textContent = "Add Room";
       form.reset();
-      ["building", "room_code", "capacity", "room_type"].forEach(id => {
-        const m = document.getElementById(id + "Msg"); if (m) m.textContent = "";
-        const el = document.getElementById(id); if (el) el.classList.remove("input-error");
-      });
+      clearFormErrors(form);
       loadRooms();
     });
   }
@@ -133,10 +124,10 @@ async function loadRooms() {
   if (!tbody) return;
 
   const res = await apiFetch(API + "/rooms", { headers: { "Authorization": "Bearer " + getToken() } });
-  if (!res.ok) { tbody.innerHTML = `<tr><td colspan="7">Failed to load rooms</td></tr>`; return; }
+  if (!res.ok) { tbody.innerHTML = `<tr><td colspan="7" class="empty-row">Failed to load rooms</td></tr>`; return; }
   const rooms = await res.json();
 
-  if (rooms.length === 0) { tbody.innerHTML = `<tr><td colspan="7" style="color:#888;">No rooms yet.</td></tr>`; return; }
+  if (rooms.length === 0) { tbody.innerHTML = `<tr><td colspan="7" class="empty-row">No rooms yet.</td></tr>`; return; }
 
   tbody.innerHTML = rooms.map(r => `
     <tr>
@@ -144,7 +135,7 @@ async function loadRooms() {
       <td>${r.building}</td>
       <td><b>${r.room_code}</b></td>
       <td>${r.capacity}</td>
-      <td><span class="badge">${r.room_type}</span></td>
+      <td><span class="badge ${typeBadgeClass(r.room_type)}">${r.room_type}</span></td>
       <td>${r.equipment || "-"}</td>
       ${isAdmin ? `<td><button class="btn-edit" onclick="editRoom(${r.id})">Edit</button><button class="btn-del" onclick="deleteRoom(${r.id})">Delete</button></td>` : `<td></td>`}
     </tr>
@@ -157,6 +148,9 @@ async function editRoom(id) {
   const rooms = await res.json();
   const room = rooms.find(r => r.id === id);
   if (!room) return;
+
+  clearFormErrors(document.getElementById("roomForm"));
+  setFormMsg("", true);
 
   document.getElementById("campus").value = room.campus || "";
   document.getElementById("building").value = room.building;

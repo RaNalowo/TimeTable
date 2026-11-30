@@ -1,101 +1,468 @@
 /* ==========================================================================
-   base.css - styles shared by every app page (all pages except login).
-   Loaded BEFORE each page's own <style>, so a page can still override any rule.
-   Page-specific styles stay in the page. (Colors become CSS variables in a later step.)
+   base.css - FINAL design system shared by every page.
+   Edit the variables in :root / [data-theme="dark"] to restyle the whole site.
    ========================================================================== */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap");
 
-* {
-  box-sizing: border-box;
+/* ---------- Design tokens: light ---------- */
+:root {
+  --bg: #f8f9ff;
+  --card: #ffffff;
+  --border: #e6eaf3;
+  --text: #0b1c30;
+  --muted: #45464d;
+  --placeholder: #9aa3b5;
+
+  --field: #f1f5fd;
+  --field-border: #e6eaf3;
+  --soft: #e5eeff;
+  --soft-hover: #d3e4fe;
+  --soft-text: #1e40af;
+  --th-line: #dde4f2;
+
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+
+  --danger: #dc2626;
+  --danger-solid: #dc2626;
+  --danger-solid-hover: #b91c1c;
+  --danger-soft: #fef2f2;
+  --danger-soft-text: #b91c1c;
+  --danger-border: #fecaca;
+
+  --success-soft: #ecfdf5;
+  --success-text: #047857;
+
+  /* tinted colors (bg / fg pairs) */
+  --blue-bg: #e5eeff;    --blue-fg: #1e40af;
+  --blue2-bg: #dbeafe;   --blue2-fg: #1d4ed8;
+  --blue3-bg: #cfe0ff;   --blue3-fg: #1e3a8a;
+  --sky-bg: #e0f2fe;     --sky-fg: #0369a1;
+  --indigo-bg: #e0e7ff;  --indigo-fg: #3730a3;
+  --green-bg: #d1fae5;   --green-fg: #047857;
+  --amber-bg: #fef3c7;   --amber-fg: #b45309;
+  --rose-bg: #ffe4e6;    --rose-fg: #be123c;
+  --violet-bg: #ede9fe;  --violet-fg: #6d28d9;
+
+  --shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+  --shadow-modal: 0 12px 24px -4px rgba(15, 23, 42, 0.18);
+
+  --radius: 16px;
+  --radius-field: 12px;
+
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2345464d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2376777d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  color-scheme: light;
 }
 
+/* ---------- Design tokens: dark ---------- */
+[data-theme="dark"] {
+  --bg: #0a1228;
+  --card: #14203d;
+  --border: #233358;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --placeholder: #64748b;
+
+  --field: #0e172a;
+  --field-border: #1e2f54;
+  --soft: #1e2d52;
+  --soft-hover: #253966;
+  --soft-text: #bfdbfe;
+  --th-line: #26385f;
+
+  --primary: #2563eb;
+  --primary-hover: #3b82f6;
+
+  --danger: #f87171;
+  --danger-solid: #dc2626;
+  --danger-solid-hover: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.18);
+  --danger-soft-text: #f87171;
+  --danger-border: rgba(239, 68, 68, 0.3);
+
+  --success-soft: rgba(16, 185, 129, 0.18);
+  --success-text: #34d399;
+
+  --blue-bg: rgba(59,130,246,.20);   --blue-fg: #93c5fd;
+  --blue2-bg: rgba(59,130,246,.28);  --blue2-fg: #bfdbfe;
+  --blue3-bg: rgba(59,130,246,.34);  --blue3-fg: #dbeafe;
+  --sky-bg: rgba(14,165,233,.20);    --sky-fg: #7dd3fc;
+  --indigo-bg: rgba(99,102,241,.22); --indigo-fg: #a5b4fc;
+  --green-bg: rgba(16,185,129,.20);  --green-fg: #34d399;
+  --amber-bg: rgba(245,158,11,.20);  --amber-fg: #fbbf24;
+  --rose-bg: rgba(244,63,94,.20);    --rose-fg: #fda4af;
+  --violet-bg: rgba(139,92,246,.22); --violet-fg: #c4b5fd;
+
+  --shadow: none;
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.5);
+
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+
 body {
-  font-family: sans-serif;
-  background: #f3f4f6;
+  font-family: 'Inter', sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
   margin: 0;
+  transition: background-color 0.3s, color 0.3s;
+}
+
+:where(h1, h2, h3, h4) { font-family: 'Plus Jakarta Sans', sans-serif; color: var(--text); margin: 0; }
+:where(h1) { font-size: 24px; font-weight: 700; letter-spacing: -0.015em; }
+:where(h2) { font-size: 18px; font-weight: 700; }
+:where(h3) { font-size: 16px; font-weight: 700; }
+:where(label) { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* ---------- Cards ---------- */
+header,
+.panel,
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  transition: background-color 0.3s, border-color 0.3s;
 }
 
 header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #fff;
-  padding: 16px 24px;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-  margin-bottom: 20px;
   flex-wrap: wrap;
   gap: 12px;
-}
-
-header h1 {
-  margin: 0;
-  font-size: 20px;
-}
-
-.panel {
-  background: #fff;
-  padding: 20px;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  padding: 24px;
   margin-bottom: 20px;
 }
 
-.panel h2 {
-  margin-top: 0;
-  font-size: 16px;
+.panel, .card { padding: 24px; margin-bottom: 20px; }
+.panel h2, .card h2 { margin: 0 0 18px; }
+
+/* Page title card (plain <header> with no class): soft tint + icon chip */
+header:not([class]) {
+  justify-content: flex-start;
+  gap: 16px;
+  background: linear-gradient(135deg, var(--indigo-bg) 0%, var(--card) 55%);
+}
+header:not([class])::before {
+  content: "domain";
+  font-family: 'Material Symbols Outlined';
+  font-size: 26px;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 48px; height: 48px; border-radius: 14px;
+  background: var(--indigo-fg); color: #ffffff;
 }
 
-.form-field {
+/* Panel titles: colored icon chip (color depends on panel order) */
+.panel > h2 { display: flex; align-items: center; gap: 12px; }
+.panel > h2::before {
+  content: "grid_view";
+  font-family: 'Material Symbols Outlined';
+  font-size: 20px; font-weight: 400;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 12px;
+  background: var(--blue-bg); color: var(--blue-fg);
+}
+.panel:nth-of-type(1) > h2::before { content: "edit_note"; background: var(--blue-bg);   color: var(--blue-fg); }
+.panel:nth-of-type(2) > h2::before { content: "table_view"; background: var(--green-bg);  color: var(--green-fg); }
+.panel:nth-of-type(3) > h2::before { content: "tune";       background: var(--amber-bg);  color: var(--amber-fg); }
+.panel:nth-of-type(4) > h2::before { content: "insights";   background: var(--violet-bg); color: var(--violet-fg); }
+
+/* ---------- Form fields (one look for every input / select / textarea) ---------- */
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]):not([type="button"]):not([type="submit"]),
+  select,
+  textarea
+),
+.field {
+  width: 100%;
+  padding: 12px 14px;
+  font: 400 14px/1.4 'Inter', sans-serif;
+  color: var(--text);
+  background-color: var(--field);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-field);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]),
+  select
+) { height: 46px; }
+
+:where(select), .field-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 44px;
+  cursor: pointer;
+  background-image: var(--arrow);
+  background-repeat: no-repeat;
+  background-position: right 20px center;
+  background-size: 16px;
+}
+
+:where(textarea) { resize: vertical; min-height: 88px; }
+
+:where(input, select, textarea):hover,
+.field:hover { border-color: var(--th-line); }
+
+:where(input, select, textarea):focus,
+.field:focus,
+.field:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+::placeholder { color: var(--placeholder); opacity: 1; }
+:where(input, select, textarea):disabled { opacity: 0.6; cursor: not-allowed; }
+option { background: var(--card); color: var(--text); }
+
+.form-field { display: flex; flex-direction: column; gap: 4px; }
+
+/* search box: add class="filter-input" */
+.filter-input {
+  padding-left: 42px !important;
+  background-image: var(--search) !important;
+  background-repeat: no-repeat !important;
+  background-position: 14px center !important;
+  background-size: 18px !important;
+}
+
+/* ---------- Validation (message row always reserves space, so layout never jumps) ---------- */
+.field-error,
+.field-error:hover,
+.field-error:focus,
+.field-error:focus-within {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 1px var(--danger);
+}
+.field-msg { display: block; color: var(--danger); font-size: 12px; line-height: 20px; min-height: 20px; margin-top: 2px; }
+
+/* ---------- Buttons ---------- */
+.btn, .btn-blue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: var(--primary);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-field);
+  font: 600 14px/1.2 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.1s;
+}
+.btn:hover, .btn-blue:hover { background: var(--primary-hover); }
+.btn:active, .btn-blue:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-soft { background: var(--soft); color: var(--text); }
+.btn-soft:hover { background: var(--soft-hover); }
+
+.btn-danger { background: var(--danger-solid); color: #ffffff; }
+.btn-danger:hover { background: var(--danger-solid-hover); }
+
+/* small buttons inside table rows */
+.btn-sm, .btn-edit, .btn-del {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 8px;
+  font: 600 12px/1.2 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.btn-edit { background: var(--blue-bg); color: var(--blue-fg); margin-right: 6px; }
+.btn-edit:hover { background: var(--soft-hover); }
+.btn-del { background: var(--rose-bg); color: var(--rose-fg); }
+.btn-del:hover { background: var(--danger-border); }
+
+/* ---------- Tables ---------- */
+table:not(.grid) {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+table:not(.grid) th {
+  padding: 14px 16px;
+  background: var(--indigo-bg);
+  color: var(--indigo-fg);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-align: left;
+}
+table:not(.grid) td {
+  padding: 13px 16px;
+  font-size: 14px;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+table:not(.grid) td b,
+table:not(.grid) td strong { color: var(--blue-fg); }
+table:not(.grid) tbody tr:hover td { background: var(--blue-bg); }
+table:not(.grid) tbody tr:last-child td { border-bottom: none; }
+
+/* ---------- Badges (all blue family; class names kept so existing JS keeps working) ---------- */
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--blue-bg);
+  color: var(--blue-fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge-blue   { background: var(--blue-bg);   color: var(--blue-fg); }
+.badge-green  { background: var(--blue2-bg);  color: var(--blue2-fg); }
+.badge-amber,
+.badge-sky    { background: var(--sky-bg);    color: var(--sky-fg); }
+.badge-violet,
+.badge-indigo { background: var(--indigo-bg); color: var(--indigo-fg); }
+.badge-rose   { background: var(--blue3-bg);  color: var(--blue3-fg); }
+.badge-red    { background: var(--danger-soft); color: var(--danger-soft-text); }
+.badge-gray   { background: var(--field);     color: var(--muted); }
+
+/* ---------- Tabs (Manage pages) ---------- */
+.tabs {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.tabs .tab {
+  padding: 9px 18px;
+  border-radius: 12px;
+  background: var(--blue-bg);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s, filter 0.15s;
+}
+.tabs .tab:hover { filter: brightness(0.96); }
+.tabs .tab.active { background: var(--primary); color: #ffffff; filter: none; }
+
+/* ---------- Modal + notice (used by ui.js) ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(11, 28, 48, 0.45);
+  backdrop-filter: blur(2px);
+}
+.modal-box {
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-modal);
+}
+.modal-box.modal-sm { max-width: 400px; }
+.modal-box h3 { margin: 0 0 8px; font-size: 18px; }
+.modal-box p { margin: 8px 0 24px; font-size: 14px; color: var(--muted); }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+.page-notice {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3000;
+  padding: 12px 20px;
+  border-radius: var(--radius-field);
+  box-shadow: var(--shadow-md);
+  font-size: 14px;
+  font-weight: 600;
+}
+.page-notice.info    { background: var(--soft);         color: var(--soft-text); }
+.page-notice.success { background: var(--success-soft); color: var(--success-text); }
+.page-notice.error   { background: var(--danger-soft);  color: var(--danger-soft-text); }
+
+/* ==========================================================================
+   Legacy support: pages not yet converted still use these old class names.
+   Delete this block once every page has been migrated.
+   ========================================================================== */
+[data-theme="dark"] :is(.search-bar, .room-card, #adminRequestPanel, #userNotificationBanner) {
+  background-color: var(--card) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+[data-theme="dark"] :is(h2, h3, h4, td) { color: var(--text) !important; }
+[data-theme="dark"] p[style*="color"],
+[data-theme="dark"] .text-muted { color: var(--muted) !important; }
+[data-theme="dark"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  background-color: var(--field) !important;
+  color: var(--text) !important;
 }
 
-.field-msg {
-  color: #dc2626;
-  font-size: 12px;
-  min-height: 16px;
-}
+/* schedule grid */
+[data-theme="dark"] table.grid { background-color: var(--card) !important; }
+[data-theme="dark"] table.grid th,
+[data-theme="dark"] table.grid td { background-color: var(--card) !important; border-color: var(--border) !important; }
+[data-theme="dark"] table.grid td.slot-label { background-color: var(--field) !important; }
+[data-theme="dark"] .entry-card { background-color: var(--soft) !important; border-color: var(--border) !important; }
+[data-theme="dark"] .entry-card .course { color: #93c5fd !important; }
+[data-theme="dark"] .entry-card .meta { color: #d1d5db !important; }
+[data-theme="dark"] .entry-card.conflict-error { background-color: #7f1d1d !important; border-color: #dc2626 !important; }
 
-button.btn {
-  padding: 8px 14px;
-  background: #2563eb;
-  color: #fff;
+/* old modals / small widgets */
+[data-theme="dark"] :is(#confirmModal > div, #moveModal .box, #swapModal .box, #requestModal .box, #detailsModal .box) {
+  background-color: var(--card) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border);
+}
+[data-theme="dark"] .req-card { border-bottom-color: var(--border) !important; }
+[data-theme="dark"] .req-card .reason { background-color: var(--field) !important; color: var(--muted) !important; }
+[data-theme="dark"] #reqToggleBtn { background: var(--card) !important; color: var(--text) !important; border-color: var(--border) !important; }
+
+/* ---- Semester action buttons (same shape as Edit / Delete) ---- */
+.btn-activate {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
+  font: 600 12px/1.2 'Inter', sans-serif;
   cursor: pointer;
-  font-size: 13px;
+  background: var(--green-bg);
+  color: var(--green-fg);
+  margin-right: 6px;
+  transition: background-color 0.15s, filter 0.15s;
 }
-
-button.btn:hover {
-  background: #1d4ed8;
+.btn-activate:hover:not(:disabled) { filter: brightness(0.95); }
+.btn-activate:disabled {
+  background: var(--field);
+  color: var(--muted);
+  cursor: not-allowed;
 }
-
-.btn-edit {
-  padding: 4px 10px;
-  background: #0891b2;
-  color: #fff;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 12px;
-  margin-right: 4px;
-}
-
-.btn-edit:hover {
-  background: #0e7490;
-}
-
-.btn-del {
-  padding: 4px 10px;
-  background: #dc2626;
-  color: #fff;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 12px;
-}
-
-.btn-del:hover {
-  background: #b91c1c;
-}
+.badge-active   { background: var(--green-bg); color: var(--green-fg); }
+.badge-inactive { background: var(--field);    color: var(--muted); }

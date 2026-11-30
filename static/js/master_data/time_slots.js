@@ -1,35 +1,31 @@
 // static/js/master_data/time_slots.js
 // Page script.
-// Plain script (no modules): functions stay global because the HTML uses inline onclick="..." handlers.
-// Shared helpers: core/api.js, core/ui.js, core/sidebar.js. Split out of the former static/app.js.
 
 let editingSlotId = null;
-
 let slotIsAdmin = false;
 
-function validateSlotField(fieldId) {
-  const inputEl = document.getElementById(fieldId);
-  const msgEl = document.getElementById(fieldId + "Msg");
-  if (!inputEl || !msgEl) return true;
+// Required-ness is declared in the HTML (`required`); this adds the format / range rules.
+function validateSlotForm() {
+  const form = document.getElementById("slotForm");
+  let ok = validateRequired(form);
 
-  const value = inputEl.value.trim();
-  let errorMsg = "";
-
-  if (fieldId === "slot_label") {
-    if (!value) errorMsg = "Slot label is required.";
-    else if (!/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(value)) errorMsg = "Format must be HH:MM-HH:MM (e.g., 08:30-09:20).";
-  } else if (fieldId === "sort_order") {
-    if (!value) errorMsg = "Sort order is required.";
-    else {
-      const n = parseInt(value, 10);
-      if (isNaN(n) || n < 1 || n > 10) errorMsg = "Sort order must be between 1 and 10.";
-    }
+  const labelEl = document.getElementById("slot_label");
+  const label = labelEl.value.trim();
+  if (label && !/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(label)) {
+    setFieldError(labelEl, "Format must be HH:MM-HH:MM (e.g., 08:30-09:20).");
+    ok = false;
   }
 
-  msgEl.textContent = errorMsg;
-  if (errorMsg) { inputEl.classList.add("input-error"); return false; }
-  inputEl.classList.remove("input-error");
-  return true;
+  const sortEl = document.getElementById("sort_order");
+  const sort = sortEl.value.trim();
+  if (sort) {
+    const n = Number(sort);
+    if (!Number.isInteger(n) || n < 1 || n > 10) {
+      setFieldError(sortEl, "Sort order must be between 1 and 10.");
+      ok = false;
+    }
+  }
+  return ok;
 }
 
 async function initTimeSlotsPage() {
@@ -58,24 +54,11 @@ async function initTimeSlotsPage() {
   }
 
   const form = document.getElementById("slotForm");
-  ["slot_label", "sort_order"].forEach((id) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener("input", () => {
-      validateSlotField(id);
-      const fm = document.getElementById("formMsg");
-      if (fm) fm.textContent = "";
-    });
-  });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const msg = document.getElementById("formMsg");
-    msg.textContent = "";
 
-    const okLabel = validateSlotField("slot_label");
-    const okSort = validateSlotField("sort_order");
-    if (!okLabel || !okSort) return;
+    if (!validateSlotForm()) return;
 
     const payload = {
       slot_label: document.getElementById("slot_label").value.trim(),
@@ -96,32 +79,22 @@ async function initTimeSlotsPage() {
     if (!r.ok) {
       const detail = data.detail || "Failed";
       if (detail.toLowerCase().includes("sort order")) {
-        document.getElementById("sort_orderMsg").textContent = detail;
-        document.getElementById("sort_order").classList.add("input-error");
+        setFieldError("sort_order", detail);
       } else if (detail.toLowerCase().includes("time slot") || detail.toLowerCase().includes("format") || detail.toLowerCase().includes("minute")) {
-        document.getElementById("slot_labelMsg").textContent = detail;
-        document.getElementById("slot_label").classList.add("input-error");
+        setFieldError("slot_label", detail);
       } else {
-        msg.style.color = "#dc2626";
-        msg.textContent = detail;
+        showNotice(detail, "error");
       }
       return;
     }
 
-    msg.style.color = "#16a34a";
-    msg.textContent = editingSlotId ? "Time slot updated" : "Time slot created";
+    showNotice(editingSlotId ? "Time slot updated" : "Time slot created", "success");
 
     editingSlotId = null;
     document.getElementById("formSubmitBtn").textContent = "Save Slot";
     document.getElementById("formTitle").textContent = "Add Time Slot";
     form.reset();
-
-    ["slot_label", "sort_order"].forEach((id) => {
-      const msgEl = document.getElementById(id + "Msg");
-      if (msgEl) msgEl.textContent = "";
-      const inputEl = document.getElementById(id);
-      if (inputEl) inputEl.classList.remove("input-error");
-    });
+    clearFormErrors(form);
 
     loadTimeSlots();
   });
@@ -139,7 +112,7 @@ async function loadTimeSlots() {
 
   document.getElementById("countLabel").textContent = `${slots.length} slot(s)`;
 
-  if (slots.length === 0) { tbody.innerHTML = `<tr><td colspan="4" style="color:#888;">No time slots yet.</td></tr>`; return; }
+  if (slots.length === 0) { tbody.innerHTML = `<tr><td colspan="4" class="empty-row">No time slots yet.</td></tr>`; return; }
 
   tbody.innerHTML = slots.map(s => `
     <tr data-slot-id="${s.id}">
@@ -157,6 +130,8 @@ async function editSlot(id) {
   const list = await res.json();
   const s = list.find(x => x.id === id);
   if (!s) return;
+
+  clearFormErrors(document.getElementById("slotForm"));
 
   document.getElementById("slot_label").value = s.slot_label;
   document.getElementById("sort_order").value = s.sort_order;
@@ -184,8 +159,7 @@ async function checkTimeSlotConsistency() {
   const listEl = document.getElementById("issueList");
 
   resultEl.textContent = "Checking...";
-  resultEl.style.color = "#666";
-  resultEl.style.fontWeight = "normal";
+  resultEl.style.color = "var(--muted)";
   listEl.style.display = "none";
   listEl.innerHTML = "";
 
@@ -194,7 +168,7 @@ async function checkTimeSlotConsistency() {
   });
 
   const res = await apiFetch(API + "/time-slots/validate", { headers: { "Authorization": "Bearer " + getToken() } });
-  if (!res.ok) { resultEl.style.color = "#dc2626"; resultEl.textContent = "Failed to validate"; return; }
+  if (!res.ok) { resultEl.style.color = "var(--danger)"; resultEl.textContent = "Failed to validate"; return; }
   const data = await res.json();
 
   data.bad_slot_ids.forEach(id => {
@@ -203,8 +177,7 @@ async function checkTimeSlotConsistency() {
   });
 
   if (data.is_valid) {
-    resultEl.style.color = "#16a34a";
-    resultEl.style.fontWeight = "600";
+    resultEl.style.color = "var(--success-text)";
     resultEl.textContent = `✓ Consistent`;
     listEl.style.display = "block";
     listEl.innerHTML = `
@@ -219,8 +192,7 @@ async function checkTimeSlotConsistency() {
     return;
   }
 
-  resultEl.style.color = "#dc2626";
-  resultEl.style.fontWeight = "600";
+  resultEl.style.color = "var(--danger)";
   resultEl.textContent = `✗ ${data.issues.length} issue${data.issues.length > 1 ? "s" : ""} found`;
 
   listEl.style.display = "block";

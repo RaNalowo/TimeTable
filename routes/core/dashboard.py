@@ -1,10 +1,11 @@
 from datetime import datetime
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
+from collections import defaultdict
 
 from db.database import get_db
-from db.models import User, ScheduleEntry, Room, Course, StudentGroup, Teacher
-from routes.core.auth import get_current_user
+from db.models import User, ScheduleEntry, Room, Course, StudentGroup, Teacher, TimeSlot
+from routes.core.auth import get_current_user, require_role
 from routes.scheduling.conflicts import scan_conflicts
 from services.time_slots import get_active_slots
 from services.semester_logic import get_active_semester
@@ -43,7 +44,6 @@ def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db
     today = today_abbrev()
     slots = get_active_slots(db) or []
 
-
     if active:
         if "admin" not in roles and not active.is_published:
             all_entries = []
@@ -80,7 +80,6 @@ def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db
         my_entries = [e for e in all_entries if teacher and e.teacher_id == teacher.id] if teacher else []
         today_entries = [e for e in my_entries if e.day == today]
 
-        # 按时间排序找下一节课
         today_sorted = sorted(
             today_entries,
             key=lambda e: slots.index(_slot_label(e)) if _slot_label(e) in slots else 99
@@ -127,3 +126,138 @@ def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db
         }
 
     return base
+
+
+# ============================================================
+# ★ US28: Teacher Workload Report
+# ============================================================
+@router.get("/teacher-workload")
+def get_teacher_workload(admin: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+    active = get_active_semester(db)
+    if not active:
+        return []
+
+    teachers = db.query(Teacher).all()
+    entries = db.query(ScheduleEntry).filter_by(semester_id=active.id).all()
+
+    workload_map = {t.id: 0 for t in teachers}
+    for e in entries:
+        if e.teacher_id in workload_map:
+            workload_map[e.teacher_id] += 1
+
+    result = []
+    for t in teachers:
+        current = workload_map[t.id]
+        result.append({
+            "id": t.id,
+            "name": t.full_name,
+            "department": t.department.name if t.department else "Unassigned",
+            "current_hours": current,
+            "max_hours": t.max_weekly_hours
+        })
+
+    result.sort(key=lambda x: x["current_hours"], reverse=True)
+    return result
+
+
+# ============================================================
+# ★ US30: Classroom Utilization Analytics
+# ============================================================
+@router.get("/room-utilization")
+def get_room_utilization(admin: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+    active = get_active_semester(db)
+    if not active: return []
+
+    rooms = db.query(Room).all()
+    entries = db.query(ScheduleEntry).filter_by(semester_id=active.id).all()
+    slots = get_active_slots(db) or []
+
+    max_slots = len(DAYS) * len(slots)
+    room_stats = {r.id: {"room": r, "used": 0} for r in rooms}
+
+    for e in entries:
+        if e.room_id in room_stats:
+            room_stats[e.room_id]["used"] += 1
+
+    result = []
+    for rid, data in room_stats.items():
+        r = data["room"]
+        used = data["used"]
+        util = round((used / max_slots) * 100, 1) if max_slots > 0 else 0
+        result.append({
+            "room_id": r.id,
+            "room_name": f"{r.building} - {r.room_code}",
+            "capacity": r.capacity,
+            "room_type": r.room_type,
+            "used_hours": used,
+            "max_hours": max_slots,
+            "utilization": util
+        })
+    result.sort(key=lambda x: x["utilization"], reverse=True)
+    return result
+
+
+# ============================================================
+# ★ US31: Student Schedule Gap Analysis (升级版详细数据)
+# ============================================================
+@router.get("/student-gaps")
+def get_student_gaps(admin: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+    active = get_active_semester(db)
+    if not active: return []
+
+    groups = db.query(StudentGroup).all()
+    entries = db.query(ScheduleEntry).filter_by(semester_id=active.id).all()
+
+    all_slots_db = db.query(TimeSlot).order_by(TimeSlot.sort_order).all()
+    slot_order_map = {s.id: s.sort_order for s in all_slots_db}
+    slot_label_map = {s.sort_order: s.slot_label for s in all_slots_db}
+
+    schedules = defaultdict(lambda: defaultdict(set))
+    for e in entries:
+        if e.group_id and e.time_slot_id:
+            order = slot_order_map.get(e.time_slot_id)
+            if order is not None:
+                schedules[e.group_id][e.day].add(order)
+
+    result = []
+    # ★ 遍历所有学生组，包括没排课的
+    for g in groups:
+        gid = g.id
+        total_gaps = 0
+        gap_details = []
+
+        days_data = schedules.get(gid, {})
+        total_classes = sum(len(orders) for orders in days_data.values())
+
+        for day, orders in days_data.items():
+            if len(orders) > 1:
+                sorted_orders = sorted(orders)
+                for i in range(len(sorted_orders) - 1):
+                    current_o = sorted_orders[i]
+                    next_o = sorted_orders[i + 1]
+                    if next_o - current_o > 1:
+                        gap_count = next_o - current_o - 1
+                        start_time = slot_label_map.get(current_o, "").split("-")[1]
+                        end_time = slot_label_map.get(next_o, "").split("-")[0]
+
+                        total_gaps += gap_count
+                        gap_details.append({
+                            "day": day,
+                            "start_time": start_time,
+                            "end_time": end_time,
+                            "slots": gap_count
+                        })
+
+        day_order = {"Mon": 1, "Tue": 2, "Wed": 3, "Thu": 4, "Fri": 5}
+        gap_details.sort(key=lambda x: (day_order.get(x["day"], 9), x["start_time"]))
+
+        result.append({
+            "group_code": g.group_code,
+            "total_classes": total_classes,
+            "total_gaps": total_gaps,
+            "details": gap_details
+        })
+
+    # 排序逻辑：有课的优先，然后按空隙数降序，最后按名字排序
+    result.sort(key=lambda x: (x["total_classes"] == 0, -x["total_gaps"], x["group_code"]))
+    return result

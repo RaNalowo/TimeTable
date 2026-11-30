@@ -3,138 +3,293 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Dashboard</title>
+  <title>Dashboard - Nova Academic</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#000000', secondary: '#4b41e1', surface: '#f8f9ff',
+            'surface-container-lowest': '#ffffff',
+            'surface-container-low': '#eff4ff',
+            'surface-container': '#e5eeff',
+            'surface-container-high': '#dce9ff',
+            'on-surface': '#0b1c30', 'on-surface-variant': '#45464d', outline: '#76777d', 'outline-variant': '#c6c6cd',
+            error: '#ba1a1a', success: '#10b981', warning: '#f59e0b',
+          },
+          fontFamily: { 'headline': ['Plus Jakarta Sans', 'sans-serif'], 'body': ['Inter', 'sans-serif'], 'mono': ['JetBrains Mono', 'monospace'] },
+          boxShadow: {
+            'sm': '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
+            'md': '0 4px 6px -1px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.05)',
+          }
+        }
+      }
+    }
+  </script>
   <link rel="stylesheet" href="/static/css/base.css" />
   <style>
-
-    header {
-      display: flex; justify-content: space-between; align-items: center;
-      background: #fff; padding: 16px 24px; border-radius: 12px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 24px;
+    body { background-color: #f8f9ff; margin: 0; font-family: 'Inter', sans-serif; color: #0b1c30; }
+    .main-content { max-width: 1200px; width: 100%; padding: 2rem; box-sizing: border-box; }
+    .navy-card-border { border: 1px solid rgba(198, 198, 205, 0.3); }
+    .btn-blue { background: #2563eb; color: #fff; transition: background .15s; }
+    .btn-blue:hover { background: #1d4ed8; }
+    .btn-soft { background: #e5eeff; color: #0b1c30; transition: background .15s; }
+    .btn-soft:hover { background: #d3e4fe; }
+    .tile { background: #eff4ff; border: 1px solid transparent; transition: background .15s; }
+    .tile:hover { background: #e5eeff; }
+    .tile-icon { background: #ffffff; color: #1e40af; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
+    .field { background-color: #eff4ff; border: 1px solid transparent; color: #0b1c30; outline: none; transition: border-color .15s; }
+    .field:focus, .field:focus-within { border-color: #2563eb; }
+    .field::placeholder { color: #9aa3b5; }
+    .field-select {
+      appearance: none; -webkit-appearance: none; -moz-appearance: none;
+      padding-right: 2.75rem; cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2345464d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 1.25rem center; background-size: 16px;
     }
-    header h1 { margin: 0; font-size: 22px; color: #111827; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(11, 28, 48, 0.45); backdrop-filter: blur(2px); padding: 1rem; }
 
-    .panel h2 { margin-top: 0; font-size: 18px; color: #374151; }
-
-    .input-field {
-      padding: 8px 10px; border: 1px solid #ccc;
-      border-radius: 6px; font-size: 14px; width: 100%; height: 38px;
-    }
-    .btn-primary {
-      padding: 10px 16px; background: #2563eb; color: #fff;
-      border: none; border-radius: 6px; cursor: pointer; font-weight: 600;
-      transition: background 0.15s;
-    }
-    .btn-primary:hover { background: #1d4ed8; }
-
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #eee; }
-    th { background: #f9fafb; font-weight: 600; color: #4b5563; }
+    /* Dark mode */
+    [data-theme="dark"] body { background-color: #0a1228 !important; color: #f1f5f9 !important; }
+    [data-theme="dark"] .main-content { background-color: #0a1228; }
+    [data-theme="dark"] header, [data-theme="dark"] .bg-white { background-color: #14203d !important; border-color: #233358 !important; box-shadow: none; }
+    [data-theme="dark"] .navy-card-border { border-color: #233358; }
+    [data-theme="dark"] [class*="border-outline-variant"] { border-color: #1e2f54 !important; }
+    [data-theme="dark"] .bg-surface-container-low, [data-theme="dark"] .bg-surface-container { background-color: #0e172a !important; }
+    [data-theme="dark"] .modal-backdrop { background: rgba(0, 0, 0, 0.6); }
+    [data-theme="dark"] .text-on-surface { color: #f1f5f9 !important; }
+    [data-theme="dark"] .text-on-surface-variant { color: #94a3b8 !important; }
+    [data-theme="dark"] .text-blue-900 { color: #60a5fa !important; }
+    [data-theme="dark"] .text-slate-700 { color: #cbd5e1 !important; }
+    [data-theme="dark"] .text-emerald-700, [data-theme="dark"] .text-emerald-600 { color: #34d399 !important; }
+    [data-theme="dark"] .text-red-700, [data-theme="dark"] .text-red-600 { color: #f87171 !important; }
+    [data-theme="dark"] .text-amber-600 { color: #fbbf24 !important; }
+    [data-theme="dark"] .bg-red-50, [data-theme="dark"] .bg-red-100 { background-color: rgba(239, 68, 68, 0.18) !important; }
+    [data-theme="dark"] .bg-blue-50 { background-color: rgba(59, 130, 246, 0.18) !important; }
+    [data-theme="dark"] .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.18) !important; }
+    [data-theme="dark"] .bg-amber-50 { background-color: rgba(245, 158, 11, 0.18) !important; }
+    [data-theme="dark"] .border-red-100 { border-color: rgba(239, 68, 68, 0.3) !important; }
+    [data-theme="dark"] .btn-soft { background: #1e2d52; color: #ffffff; }
+    [data-theme="dark"] .btn-soft:hover { background: #253966; }
+    [data-theme="dark"] .btn-blue { background: #2563eb; }
+    [data-theme="dark"] .btn-blue:hover { background: #3b82f6; }
+    [data-theme="dark"] .tile { background: #0e172a; border-color: #1e2f54; }
+    [data-theme="dark"] .tile:hover { background: #1b2a4e; }
+    [data-theme="dark"] .tile-icon { background: #1b2b50; color: #60a5fa; box-shadow: none; }
+    [data-theme="dark"] .field { background-color: #0e172a; border-color: #1e2f54; color: #ffffff; }
+    [data-theme="dark"] .field:focus, [data-theme="dark"] .field:focus-within { border-color: #3b82f6; }
+    [data-theme="dark"] .field::placeholder { color: #64748b; }
+    [data-theme="dark"] .field-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+    [data-theme="dark"] option { background: #0e1726; color: #ffffff; }
   </style>
 </head>
-<body>
-  <div class="app-layout">
-    <div id="sidebar-mount"></div>
-    <main class="main-content" style="flex: 1; padding: 24px; max-width: 1100px;">
+<body class="flex min-h-screen">
+  <div id="sidebar-mount"></div>
 
-      <header>
-        <div>
-          <h1 id="welcome" style="margin-bottom: 4px;">Welcome</h1>
-          <p id="userInfo" style="color: #6b7280; margin: 0; font-size: 14px;"></p>
-        </div>
+  <!-- ★ 老师房间预约通知横幅 -->
+  <div id="bookingNotificationBanner" style="display: none; position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 3000; width: 90%; max-width: 600px; background: #fff; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); border-left: 4px solid #3b82f6; padding: 16px; align-items: flex-start; gap: 12px;">
+      <div style="font-size: 24px; line-height: 1;">🏫</div>
+      <div style="flex: 1;">
+          <h4 style="margin: 0 0 4px 0; font-size: 15px; color: #1e293b;">Room Booking Update</h4>
+          <div id="bookingNotificationContent" style="font-size: 14px; color: #475569; margin-bottom: 12px;"></div>
+          <button onclick="dismissBookingNotification()" style="background: #e2e8f0; color: #334155; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;">Got it, Dismiss</button>
+      </div>
+  </div>
 
-        <!-- ★ 加回右上角的退出按钮 -->
-        <button onclick="logout()" style="padding: 8px 16px; background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; border-radius: 6px; cursor: pointer; font-weight: 600; transition: background 0.15s;">
-          Logout
+  <main class="main-content flex flex-col gap-6">
+    <header class="flex justify-between items-center bg-white/80 backdrop-blur-md p-6 rounded-2xl shadow-sm navy-card-border">
+      <div>
+        <h1 id="welcome" class="font-headline font-bold text-2xl text-on-surface tracking-tight">Welcome</h1>
+        <p id="userInfo" class="font-body text-sm text-on-surface-variant mt-1"></p>
+      </div>
+      <div class="flex items-center gap-3">
+        <div id="genStatus" class="hidden items-center gap-2 px-3.5 py-2 rounded-full bg-surface-container-low text-xs font-semibold text-on-surface"></div>
+        <button onclick="logout()" class="px-5 py-2 rounded-full bg-red-50 text-red-700 font-semibold text-sm hover:bg-red-100 transition-colors border border-red-100 flex items-center gap-2">
+          <span class="material-symbols-outlined text-base">logout</span> Logout
         </button>
-      </header>
+      </div>
+    </header>
 
-      <!-- 顶部核心指标区 (动态根据角色渲染) -->
-      <div id="kpiGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;">
+    <div id="kpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"></div>
+    <div id="rolePanel" class="bg-white p-6 rounded-2xl shadow-sm navy-card-border"></div>
+
+    <!-- Admin Panel -->
+    <div id="adminPanel" class="hidden flex flex-col gap-6">
+      <!-- Admin Controls -->
+      <div class="bg-white p-6 rounded-2xl shadow-sm navy-card-border">
+        <div class="flex items-center justify-between mb-4 gap-3">
+          <h3 class="font-headline font-bold text-lg text-on-surface">Admin Controls</h3>
+          <button type="button" onclick="openAddUserModal()" class="btn-blue flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold shadow-sm">
+            <span class="material-symbols-outlined text-base">person_add</span> Add User
+          </button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <a href="/validation.html" class="tile flex items-center gap-3 p-4 rounded-2xl">
+            <div class="tile-icon w-10 h-10 rounded-xl flex items-center justify-center"><span class="material-symbols-outlined text-xl">fact_check</span></div>
+            <div>
+              <div class="font-semibold text-sm text-on-surface">Prepare Data</div>
+              <div class="text-xs text-on-surface-variant mt-0.5">Validate constraints</div>
+            </div>
+          </a>
+          <a href="/generator.html" class="tile flex items-center gap-3 p-4 rounded-2xl">
+            <div class="tile-icon w-10 h-10 rounded-xl flex items-center justify-center"><span class="material-symbols-outlined text-xl">smart_toy</span></div>
+            <div>
+              <div class="font-semibold text-sm text-on-surface">AI Solver</div>
+              <div class="text-xs text-on-surface-variant mt-0.5">Run global optimizer</div>
+            </div>
+          </a>
+          <a href="/schedule.html" class="tile flex items-center gap-3 p-4 rounded-2xl">
+            <div class="tile-icon w-10 h-10 rounded-xl flex items-center justify-center"><span class="material-symbols-outlined text-xl">calendar_month</span></div>
+            <div>
+              <div class="font-semibold text-sm text-on-surface">Schedule Grid</div>
+              <div class="text-xs text-on-surface-variant mt-0.5">Drag-drop courses</div>
+            </div>
+          </a>
+        </div>
       </div>
 
-      <!-- 核心内容展示区 (今日课表 / 冲突信息) -->
-      <div id="rolePanel" class="panel"></div>
+      <!-- Analytics Entry Cards (3 Grid) -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
+        <!-- Faculty Workload -->
+        <div onclick="window.location.href='/teacher-workload.html'" class="cursor-pointer bg-white p-5 rounded-2xl shadow-sm hover:shadow-md transition-all navy-card-border flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 shrink-0 rounded-2xl bg-blue-50 text-blue-900 flex items-center justify-center">
+              <span class="material-symbols-outlined text-2xl">psychology</span>
+            </div>
+            <div>
+              <h3 class="font-headline font-bold text-base text-on-surface">Faculty Workload</h3>
+              <p class="font-body text-xs text-on-surface-variant mt-0.5">Balance teaching allocations</p>
+            </div>
+          </div>
+          <button type="button" class="btn-soft shrink-0 w-9 h-9 rounded-full flex items-center justify-center">
+            <span class="material-symbols-outlined text-base">arrow_forward</span>
+          </button>
+        </div>
 
-      <!-- Admin 专属面板 (包含快捷按钮和添加用户表单) -->
-      <div id="adminPanel" style="display:none;">
+        <!-- Room Utilization -->
+        <div onclick="window.location.href='/room-utilization.html'" class="cursor-pointer bg-white p-5 rounded-2xl shadow-sm hover:shadow-md transition-all navy-card-border flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 shrink-0 rounded-2xl bg-blue-50 text-blue-900 flex items-center justify-center">
+              <span class="material-symbols-outlined text-2xl">meeting_room</span>
+            </div>
+            <div>
+              <h3 class="font-headline font-bold text-base text-on-surface">Room Utilization</h3>
+              <p class="font-body text-xs text-on-surface-variant mt-0.5">Identify underused spaces</p>
+            </div>
+          </div>
+          <button type="button" class="btn-soft shrink-0 w-9 h-9 rounded-full flex items-center justify-center">
+            <span class="material-symbols-outlined text-base">arrow_forward</span>
+          </button>
+        </div>
 
-        <div class="panel">
-          <h2>Admin Controls</h2>
-          <div style="display:flex; gap:12px; flex-wrap:wrap;">
-            <a href="/validation.html" class="btn-primary" style="text-decoration:none;">Prepare Data</a>
-            <a href="/generator.html" class="btn-primary" style="text-decoration:none;">AI Generator</a>
-            <a href="/schedule.html" class="btn-primary" style="text-decoration:none;">View Schedule Grid</a>
+        <!-- Student Schedule Gaps -->
+        <div onclick="window.location.href='/student-gaps.html'" class="cursor-pointer bg-white p-5 rounded-2xl shadow-sm hover:shadow-md transition-all navy-card-border flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 shrink-0 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
+              <span class="material-symbols-outlined text-2xl">warning_amber</span>
+            </div>
+            <div>
+              <h3 class="font-headline font-bold text-base text-on-surface">Student Gaps</h3>
+              <p class="font-body text-xs text-on-surface-variant mt-0.5">Identify inefficient patterns</p>
+            </div>
+          </div>
+          <button type="button" class="btn-soft shrink-0 w-9 h-9 rounded-full flex items-center justify-center">
+            <span class="material-symbols-outlined text-base">arrow_forward</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add User Modal -->
+  <div id="addUserModal" class="modal-backdrop hidden items-center justify-center" onclick="if(event.target===this) closeAddUserModal()">
+    <div class="bg-white rounded-2xl shadow-md navy-card-border w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-headline font-bold text-lg text-on-surface">Add User</h3>
+        <button type="button" onclick="closeAddUserModal()" class="btn-soft w-9 h-9 rounded-full flex items-center justify-center" aria-label="Close">
+          <span class="material-symbols-outlined text-base">close</span>
+        </button>
+      </div>
+
+      <form id="addUserForm" novalidate class="flex flex-col gap-4 w-full">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-on-surface-variant">Role</label>
+            <select id="newRole" onchange="toggleUserRoleFields()" class="field field-select w-full px-3.5 py-3 rounded-xl font-body text-sm">
+              <option value="student">Student</option>
+              <option value="teacher">Teacher</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-on-surface-variant">Full Name</label>
+            <input id="newFullName" placeholder="e.g. Dr. Julian Vance" class="field w-full px-3.5 py-3 rounded-xl font-body text-sm" />
+            <div class="text-red-500 text-xs min-h-[16px]" id="newFullNameMsg"></div>
           </div>
         </div>
 
-        <div class="panel">
-          <h2>Admin · Add User</h2>
-          <form id="addUserForm" novalidate style="display:flex; flex-direction:column; gap:12px; max-width:500px;">
-
-            <div style="padding:12px; border:1px solid #e5e7eb; border-radius:8px; background:#f9fafb;">
-              <label style="font-size:13px; font-weight:600; color:#555; margin-bottom: 8px; display: block;">1. Select Role</label>
-              <select id="newRole" onchange="toggleUserRoleFields()" class="input-field">
-                <option value="student">Student</option>
-                <option value="teacher">Teacher</option>
-                <option value="admin">Admin</option>
-              </select>
-            </div>
-
-            <div style="padding:12px; border:1px solid #e5e7eb; border-radius:8px; background:#f9fafb; display:flex; flex-direction:column; gap:12px;">
-              <label style="font-size:13px; font-weight:600; color:#555;">2. Basic Info</label>
-
-              <div>
-                <input id="newFullName" placeholder="Full Name" class="input-field" />
-                <div class="field-msg" id="newFullNameMsg" style="color:#dc2626; font-size:12px; min-height:16px; margin-top:4px;"></div>
-              </div>
-
-              <div id="emailField" style="display: none;">
-                <div style="display:flex; align-items:center; border: 1px solid #ccc; border-radius: 6px; background:#fff; padding-right:10px; height: 38px;">
-                  <input id="newEmail" placeholder="Email prefix (e.g. john.doe)" style="border:none; outline:none; flex:1; padding: 8px; border-radius: 6px;" />
-                  <span style="color:#888; font-size:14px;">@sdu.edu.kz</span>
-                </div>
-                <div class="field-msg" id="newEmailMsg" style="color:#dc2626; font-size:12px; min-height:16px; margin-top:4px;"></div>
-              </div>
-            </div>
-
-            <div id="studentFields" style="padding:12px; border:1px solid #e5e7eb; border-radius:8px; background:#f9fafb; display:flex; flex-direction:column; gap:12px;">
-              <label style="font-size:13px; font-weight:600; color:#555;">3. Student Details</label>
-
-              <div>
-                <input id="newEnrollmentYear" type="number" placeholder="Enrollment Year (e.g. 2026)" class="input-field" />
-                <div class="field-msg" id="newEnrollmentYearMsg" style="color:#dc2626; font-size:12px; min-height:16px; margin-top:4px;"></div>
-              </div>
-
-              <div>
-                <select id="newDepartment" onchange="onAddUserDeptChange()" class="input-field">
-                  <option value="">-- Select department --</option>
-                </select>
-                <div class="field-msg" id="newDepartmentMsg" style="color:#dc2626; font-size:12px; min-height:16px; margin-top:4px;"></div>
-              </div>
-
-              <div>
-                <select id="newProgram" onchange="onAddUserProgChange()" class="input-field">
-                  <option value="">-- Select program --</option>
-                </select>
-                <div class="field-msg" id="newProgramMsg" style="color:#dc2626; font-size:12px; min-height:16px; margin-top:4px;"></div>
-              </div>
-
-              <div>
-                <select id="newTrack" class="input-field">
-                  <option value="">-- Select track --</option>
-                </select>
-              </div>
-            </div>
-
-            <button type="submit" class="btn-primary" style="padding:12px;">Create User</button>
-          </form>
-          <p id="addUserMsg" style="font-size:14px; font-weight:600; margin-top:12px;"></p>
+        <div id="emailField" class="hidden flex-col gap-1">
+          <label class="text-xs font-semibold text-on-surface-variant">Email Prefix</label>
+          <div class="field flex items-center rounded-xl px-3.5 py-3">
+            <input id="newEmail" placeholder="john.doe" class="flex-1 bg-transparent font-body text-sm outline-none border-none" style="color: inherit;" />
+            <span class="text-sm text-on-surface-variant font-mono">@sdu.edu.kz</span>
+          </div>
+          <div class="text-red-500 text-xs min-h-[16px]" id="newEmailMsg"></div>
         </div>
 
-      </div>
-    </main>
+        <div id="studentFields" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-on-surface-variant">Enrollment Year</label>
+            <input id="newEnrollmentYear" type="number" placeholder="2026" class="field w-full px-3.5 py-3 rounded-xl font-body text-sm" />
+            <div class="text-red-500 text-xs min-h-[16px]" id="newEnrollmentYearMsg"></div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-on-surface-variant">Department</label>
+            <select id="newDepartment" onchange="onAddUserDeptChange()" class="field field-select w-full px-3.5 py-3 rounded-xl font-body text-sm">
+              <option value="">-- Select --</option>
+            </select>
+            <div class="text-red-500 text-xs min-h-[16px]" id="newDepartmentMsg"></div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-on-surface-variant">Program</label>
+            <select id="newProgram" onchange="onAddUserProgChange()" class="field field-select w-full px-3.5 py-3 rounded-xl font-body text-sm">
+              <option value="">-- Select --</option>
+            </select>
+            <div class="text-red-500 text-xs min-h-[16px]" id="newProgramMsg"></div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-on-surface-variant">Track</label>
+            <select id="newTrack" class="field field-select w-full px-3.5 py-3 rounded-xl font-body text-sm">
+              <option value="">-- Select --</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-blue w-full md:w-auto px-8 py-3 rounded-2xl font-semibold text-sm shadow-sm mt-2">
+          Create User
+        </button>
+      </form>
+      <p id="addUserMsg" class="text-sm font-semibold mt-3 text-center"></p>
+    </div>
   </div>
+
+  <script>
+    function openAddUserModal() {
+      const m = document.getElementById("addUserModal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+    function closeAddUserModal() {
+      const m = document.getElementById("addUserModal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAddUserModal(); });
+  </script>
+
   <script src="/static/js/core/api.js"></script>
   <script src="/static/js/core/ui.js"></script>
   <script src="/static/js/core/sidebar.js"></script>

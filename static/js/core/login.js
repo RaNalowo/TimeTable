@@ -1,38 +1,23 @@
 // static/js/core/login.js
 // Login page.
-// Plain script (no modules): functions stay global because the HTML uses inline onclick="..." handlers.
-// Shared helpers: core/api.js, core/ui.js, core/sidebar.js. Split out of the former static/app.js.
 
-// ---------- Login Page ----------
 function initLoginPage() {
   const form = document.getElementById("loginForm");
   if (!form) return;
 
   const identifierEl = document.getElementById("identifier");
   const passwordEl = document.getElementById("password");
-  const identifierMsg = document.getElementById("identifierMsg");
-  const passwordMsg = document.getElementById("passwordMsg");
   const errorEl = document.getElementById("error");
 
-  identifierEl.addEventListener("input", () => {
-    identifierMsg.textContent = "";
-    identifierEl.classList.remove("field-error");
-    errorEl.textContent = "";
-  });
-  passwordEl.addEventListener("input", () => {
-    passwordMsg.textContent = "";
-    passwordEl.classList.remove("field-error");
-    errorEl.textContent = "";
-  });
+  [identifierEl, passwordEl].forEach(el =>
+    el.addEventListener("input", () => { errorEl.textContent = ""; })
+  );
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
-    identifierMsg.textContent = "";
-    passwordMsg.textContent = "";
+    clearFormErrors(form);
     errorEl.textContent = "";
-    identifierEl.classList.remove("field-error");
-    passwordEl.classList.remove("field-error");
 
     const identifier = identifierEl.value.trim();
     const password = passwordEl.value;
@@ -40,18 +25,15 @@ function initLoginPage() {
     let hasError = false;
 
     if (!identifier) {
-      identifierMsg.textContent = "Please enter your email, Student ID or Employee ID.";
-      identifierEl.classList.add("field-error");
+      setFieldError(identifierEl, "Please enter your email, Student ID or Employee ID.");
       hasError = true;
     }
 
     if (!password) {
-      passwordMsg.textContent = "Please enter your password.";
-      passwordEl.classList.add("field-error");
+      setFieldError(passwordEl, "Please enter your password.");
       hasError = true;
     } else if (password.length < 6) {
-      passwordMsg.textContent = "Password must be at least 6 characters.";
-      passwordEl.classList.add("field-error");
+      setFieldError(passwordEl, "Password must be at least 6 characters.");
       hasError = true;
     }
 

@@ -28,21 +28,18 @@ async function refreshGrid() {
   const publishBtn = document.getElementById("publishBtn");
 
   if (scheduleIsAdmin) {
-      publishBtn.style.display = "inline-block";
+      publishBtn.style.display = "inline-flex";
       if (scheduleData.published) {
           publishBtn.style.display = "none";
           statusBadge.style.display = "inline-block";
-          statusBadge.className = "badge";
-          statusBadge.style.background = "#dcfce7";
-          statusBadge.style.color = "#166534";
-          statusBadge.textContent = "✅ Published";
+          statusBadge.className = "badge badge-published";
+          statusBadge.textContent = "Published";
       } else {
           statusBadge.style.display = "inline-block";
-          statusBadge.className = "badge";
-          statusBadge.style.background = "#fef3c7";
-          statusBadge.style.color = "#92400e";
-          statusBadge.textContent = "📝 Draft (Unpublished)";
+          statusBadge.className = "badge badge-draft";
+          statusBadge.textContent = "Draft (Unpublished)";
       }
+      // ★ 加载侧边栏请求
       loadChangeRequests();
   } else {
       publishBtn.style.display = "none";
@@ -118,6 +115,7 @@ async function initSchedulePage() {
           if (progFilter) progFilter.style.display = "none";
       }
   } else {
+      // ★ 默认收起侧边请求面板
       toggleRequestPanel(false);
   }
 
@@ -161,12 +159,48 @@ function onScheduleFilterChange() {
   renderScheduleGrid();
 }
 
+let currentRevokeEntryId = null;
+
 function handleCardClick(e, entryId, day, slot) {
     if (scheduleIsAdmin) {
-        openMoveModal(entryId, e.course_code, day, slot);
+        if (e.session_type === "faculty_booking") {
+            currentRevokeEntryId = entryId;
+            document.getElementById("revokeLabel").textContent = `Teacher: ${e.teacher_name} | Room: ${e.room_code} (${day} ${slot})`;
+            document.getElementById("revokeReason").value = "";
+            clearFieldError("revokeReason");
+            document.getElementById("revokeModal").style.display = "flex";
+        } else {
+            openMoveModal(entryId, e.course_code, day, slot);
+        }
     } else {
         openDetailsModal(entryId, e.course_code, e.course_name, e.session_type, day, slot, e.room_code, e.teacher_name, e.target_groups);
     }
+}
+
+function closeRevokeModal() {
+    currentRevokeEntryId = null;
+    document.getElementById("revokeModal").style.display = "none";
+}
+
+async function submitRevoke() {
+    if (!validateRequired(document.getElementById("revokeModal"))) return;
+    const reason = document.getElementById("revokeReason").value.trim();
+
+    const res = await apiFetch(API + "/rooms/revoke-booking", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + getToken() },
+        body: JSON.stringify({ entry_id: currentRevokeEntryId, reason })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+        showNotice(data.detail || "Failed to revoke.", "error");
+        return;
+    }
+
+    closeRevokeModal();
+    showNotice("Booking revoked. Room is now free.", "success");
+    await refreshGrid();
 }
 
 function renderScheduleGrid() {
@@ -198,6 +232,8 @@ function renderScheduleGrid() {
         });
       }
 
+      entries.sort((a, b) => a.id - b.id);
+
       html += `<td data-day="${day}" data-slot="${slot}"
              ondragover="onCellDragOver(event, '${day}', '${slot}')"
              ondragleave="onCellDragLeave(event)"
@@ -206,28 +242,40 @@ function renderScheduleGrid() {
       if (entries.length === 0) {
         html += `<span style="color:#d1d5db;font-size:11px;">—</span>`;
       } else {
-          entries.forEach(e => {
-          const cls = e.has_conflict ? "conflict-error" : "";
-          const entryJson = escapeHTML(JSON.stringify(e)).replace(/'/g, "&#39;");
+        entries.forEach(e => {
+          let cls = e.has_conflict ? "conflict-error" : "";
+          if (e.session_type === "faculty_booking") cls += " bg-emerald-50 border-emerald-300";
 
-          // ★ 新增：只有管理员才绑定鼠标悬浮事件
+          const entryJson = escapeHTML(JSON.stringify(e)).replace(/'/g, "&#39;");
           const hoverEvents = scheduleIsAdmin ? `onmouseenter="showEntryTooltip(event, ${e.id})" onmouseleave="hideTooltip()"` : '';
+
+          let cardBody = '';
+          if (e.session_type === "faculty_booking") {
+              cardBody = `
+                <div class="course" style="color:#065f46;">RESERVED</div>
+                <div class="meta" style="font-size:11px; color:#047857; font-weight:bold;">${escapeHTML(e.teacher_name)}</div>
+                <div class="meta">${escapeHTML(e.room_code)}</div>
+              `;
+          } else {
+              cardBody = `
+                <div class="course">${escapeHTML(e.course_code)} <span class="type">${escapeHTML(e.session_type)}</span></div>
+                <div class="meta" style="font-size:11px; color:#4b5563; margin-bottom:3px; white-space: normal; word-wrap: break-word; line-height: 1.2;">
+                  ${escapeHTML(e.course_name || '')}
+                </div>
+                <div class="meta">${escapeHTML(e.room_code)} · ${escapeHTML(e.teacher_name || "-")}</div>
+                <div class="meta" style="font-size:10px;color:#888;">${escapeHTML(e.target_groups || "")}</div>
+              `;
+          }
 
           html += `
             <div class="entry-card ${cls}" data-entry-id="${e.id}"
-                 data-entry-id="${e.id}"
                  draggable="${scheduleIsAdmin}"
                  ondragstart="onDragStart(event, ${e.id})"
                  ondragend="onDragEnd(event)"
                  onclick='handleCardClick(${entryJson}, ${e.id}, "${day}", "${slot}")'
                  ${hoverEvents}>
-                       <span class="alert-icon">${e.has_conflict ? "⚠" : ""}</span>
-              <div class="course">${escapeHTML(e.course_code)} <span class="type">${escapeHTML(e.session_type)}</span></div>
-              <div class="meta" style="font-size:11px; color:#4b5563; margin-bottom:3px; white-space: normal; word-wrap: break-word; line-height: 1.2;">
-                ${escapeHTML(e.course_name || '')}
-              </div>
-              <div class="meta">${escapeHTML(e.room_code)} · ${escapeHTML(e.teacher_name || "-")}</div>
-              <div class="meta" style="font-size:10px;color:#888;">${escapeHTML(e.target_groups || "")}</div>
+               <span class="alert-icon">${e.has_conflict ? "⚠" : ""}</span>
+               ${cardBody}
             </div>
           `;
         });
@@ -247,8 +295,7 @@ function renderScheduleGrid() {
           overlay = document.createElement("div");
           overlay.id = "notPublishedOverlay";
           overlay.className = "not-published-overlay";
-          overlay.innerHTML = `<div>🔒 Timetable Not Published</div><div style="font-size:14px; font-weight:normal;">The administrator is still reviewing the schedule.</div>`;
-          wrapper.appendChild(overlay);
+          overlay.innerHTML = `<span class="material-symbols-outlined" style="font-size:32px;">lock</span><div>Timetable Not Published</div><div class="sub">The administrator is still reviewing the schedule.</div>`;          wrapper.appendChild(overlay);
       }
   } else {
       if (overlay) overlay.remove();
@@ -294,8 +341,6 @@ function renderConflicts() {
     </div>
   `).join("");
 }
-
-// ★ 彻底移除了 showEntryTooltip, moveTooltip, hideTooltip 函数
 
 function openMoveModal(entryId, courseCode, day, slot) {
   if (!scheduleIsAdmin) return;
@@ -394,17 +439,13 @@ async function onCellDrop(evt, day, slot) {
   const cell = scheduleData.cells.find(c => c.day === day && c.time_slot === slot);
   const entries = (cell && cell.entries) || [];
 
-  // 如果拖到了自己原来的格子里，什么都不做
   if (entries.some(e => e.id === draggedId)) return;
 
-  // 检查目标格子里有没有【同一个学生组】的课
   const hasSameGroup = entries.some(e => e.target_groups === draggedEntry.target_groups);
 
   if (!hasSameGroup) {
-    // 如果没有同组的课，直接放进去（即使格子里有其他专业的课）
     await moveEntryToSlot(draggedId, day, slot);
   } else {
-    // 如果有同组的课，为了避免直接撞车，弹窗提示交换
     const targetEntry = entries.find(e => e.target_groups === draggedEntry.target_groups);
     openSwapModal(draggedId, targetEntry.id, targetEntry.course_code, day, slot);
   }
@@ -460,7 +501,7 @@ async function confirmSwap() {
     closeSwapModal();
     await refreshGrid();
   } catch (err) {
-    alert("Swap failed. The cards have been reverted.");
+    showNotice("Swap failed. The cards have been reverted.", "error");
     closeSwapModal();
     await refreshGrid();
   }
@@ -548,15 +589,12 @@ function closeDetailsModal() {
 
 function startRequestFromDetails() {
     const courseCode = document.getElementById("detailRequestBtn").getAttribute("data-course");
-
     const entryIdToRequest = currentRequestEntryId;
-
     closeDetailsModal();
-
     currentRequestEntryId = entryIdToRequest;
-
     document.getElementById("reqEntryLabel").textContent = `For class: ${courseCode}`;
     document.getElementById("reqReason").value = "";
+    clearFieldError("reqReason");
     document.getElementById("requestModal").classList.add("open");
 }
 
@@ -567,11 +605,8 @@ function closeRequestModal() {
 
 async function submitChangeRequest() {
     if (!currentRequestEntryId) return;
+    if (!validateRequired(document.getElementById("requestModal"))) return;
     const reason = document.getElementById("reqReason").value.trim();
-    if (!reason) {
-        showNotice("Please provide a reason.", "error");
-        return;
-    }
 
     const res = await apiFetch(API + "/conflicts/requests", {
         method: "POST",
@@ -626,24 +661,28 @@ async function loadChangeRequests() {
     if (!listEl) return;
 
     if (reqs.length === 0) {
-        listEl.innerHTML = `<div style="padding: 20px; text-align: center; color: #6b7280; font-size: 13px;">No pending requests.</div>`;
+        listEl.innerHTML = `<div class="req-empty">No pending requests.</div>`;
         return;
     }
 
-    listEl.innerHTML = reqs.map(r => `
-        <div class="req-card" style="cursor: pointer; transition: background 0.2s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''" onclick="locateScheduleEntry(${r.entry_id})" title="Click to locate in grid">
+    listEl.innerHTML = reqs.map(r => {
+        // room_booking 类型在 Room Vacancy 里处理，这里不显示
+        if (r.type === "room_booking") return "";
+
+        return `
+        <div class="req-card" onclick="locateScheduleEntry(${r.entry_id})" title="Click to locate in grid">
             <div class="title">${escapeHTML(r.course_code)} - ${escapeHTML(r.course_name)}</div>
             <div class="meta">From: <b>${escapeHTML(r.requester_name)}</b> (${escapeHTML(r.requester_role)})</div>
             <div class="meta">Current: ${escapeHTML(r.day)} ${escapeHTML(r.time_slot)} · Room ${escapeHTML(r.room_code)}</div>
             <div class="reason">"${escapeHTML(r.reason)}"</div>
-            <input id="reqNote-${r.id}" maxlength="300" placeholder="Note to requester (optional)" onclick="event.stopPropagation()" style="width:100%;margin-top:8px;padding:6px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;font-size:12px;" />
+            <input id="reqNote-${r.id}" class="req-note" maxlength="300" placeholder="Note to requester (optional)" onclick="event.stopPropagation()" />
             <div class="req-actions">
-                <!-- ★ 加上 event.stopPropagation() 防止点击按钮时触发卡片定位 -->
                 <button class="approve" onclick="event.stopPropagation(); handleRequest(${r.id}, 'approved')">Approve</button>
                 <button class="reject" onclick="event.stopPropagation(); handleRequest(${r.id}, 'rejected')">Reject</button>
             </div>
         </div>
-    `).join("");
+        `;
+    }).join("");
 }
 
 async function handleRequest(reqId, status) {
@@ -663,14 +702,10 @@ async function handleRequest(reqId, status) {
     loadChangeRequests();
 }
 
-// ★ 升级版：点击申请卡片，在课表里定位并高亮对应的课
 function locateScheduleEntry(entryId) {
-    // 1. 清除所有已经存在的高亮
     document.querySelectorAll('.highlight-entry').forEach(el => el.classList.remove('highlight-entry'));
 
     let needsRender = false;
-
-    // 2. 强制恢复“周视图”和“全部专业”，防止被过滤掉
     if (currentViewMode !== 'weekly') {
         currentViewMode = 'weekly';
         document.getElementById("viewModeSelect").value = 'weekly';
@@ -682,11 +717,8 @@ function locateScheduleEntry(entryId) {
         document.getElementById("programFilter").value = "all";
         needsRender = true;
     }
-    if (needsRender) {
-        renderScheduleGrid();
-    }
+    if (needsRender) renderScheduleGrid();
 
-    // 3. 寻找对应 id 的卡片
     const el = document.querySelector(`[data-entry-id="${entryId}"]`);
 
     if (el) {
@@ -694,7 +726,6 @@ function locateScheduleEntry(entryId) {
         el.classList.add('highlight-entry');
         setTimeout(() => el.classList.remove('highlight-entry'), 3000);
     } else {
-        // ★ 4. 如果没找到，说明页面数据可能过期了，强制刷新一次再找
         showNotice("Locating class...", "info");
         refreshGrid().then(() => {
             const newEl = document.querySelector(`[data-entry-id="${entryId}"]`);
@@ -715,17 +746,13 @@ function locateScheduleEntry(entryId) {
 let currentNotifications = [];
 
 async function checkUserNotifications() {
-    if (scheduleIsAdmin) return; // 管理员不需要这个
+    if (scheduleIsAdmin) return;
 
-    const res = await apiFetch(API + "/conflicts/requests/notifications", {
-        headers: { "Authorization": "Bearer " + getToken() }
-    });
+    const res = await apiFetch(API + "/conflicts/requests/notifications", { headers: { "Authorization": "Bearer " + getToken() } });
     if (!res.ok) return;
 
     currentNotifications = await res.json();
-    if (currentNotifications.length > 0) {
-        showUserNotification();
-    }
+    if (currentNotifications.length > 0) showUserNotification();
 }
 
 function showUserNotification() {
@@ -733,18 +760,13 @@ function showUserNotification() {
     const content = document.getElementById("userNotificationContent");
     if (!banner || !content) return;
 
-    // 只显示第一条通知，避免太长
     const n = currentNotifications[0];
     const isApproved = n.status === "approved";
 
-    const statusText = isApproved
-        ? `<span style="color:#16a34a; font-weight:bold;">APPROVED</span>`
-        : `<span style="color:#dc2626; font-weight:bold;">REJECTED</span>`;
-
-    const adminNote = n.admin_note ? `<br><span style="font-size:12px; color:#64748b;">Admin note: ${escapeHTML(n.admin_note)}</span>` : '';
+    const statusText = isApproved ? `<span class="status-ok">APPROVED</span>` : `<span class="status-bad">REJECTED</span>`;
+    const adminNote = n.admin_note ? `<br><span class="note-small">Admin note: ${escapeHTML(n.admin_note)}</span>` : '';
 
     content.innerHTML = `Your request for <b>${escapeHTML(n.course_code)} - ${escapeHTML(n.course_name)}</b> has been ${statusText}.${adminNote}`;
-
     banner.style.display = "flex";
 }
 
@@ -754,25 +776,17 @@ async function dismissNotification() {
 
     if (currentNotifications.length === 0) return;
 
-    // 把第一条标记为已读
     const n = currentNotifications[0];
-    await apiFetch(API + `/conflicts/requests/${n.id}/read`, {
-        method: "PUT",
-        headers: { "Authorization": "Bearer " + getToken() }
-    });
+    await apiFetch(API + `/conflicts/requests/${n.id}/read`, { method: "PUT", headers: { "Authorization": "Bearer " + getToken() } });
 
-    // 从数组中移除，如果还有下一条，继续弹
     currentNotifications.shift();
-    if (currentNotifications.length > 0) {
-        showUserNotification();
-    }
+    if (currentNotifications.length > 0) showUserNotification();
 }
 
 // ============================================================
 // ★ Admin 专属冲突提示框
 // ============================================================
 function showEntryTooltip(evt, entryId) {
-  // 双重保险：非管理员直接 return
   if (!scheduleIsAdmin) return;
 
   const tt = document.getElementById("tooltip");
@@ -782,7 +796,6 @@ function showEntryTooltip(evt, entryId) {
   const entry = cell.entries.find(e => e.id === entryId);
   const conflicts = (scheduleData.conflicts || []).filter(c => c.entry_ids.includes(entryId));
 
-  // 只有有冲突的时候才显示这个黑框，或者你想一直显示基础信息也可以
   if (conflicts.length === 0) return;
 
   let html = `
@@ -819,45 +832,30 @@ function hideTooltip() {
     const tt = document.getElementById("tooltip");
     if (tt) tt.style.display = "none";
 }
+
 // ============================================================
 // ★ 拖拽时边缘自动滚动
 // ============================================================
 function startAutoScroll(direction, speed) {
     if (autoScrollTimer) return;
-    autoScrollTimer = setInterval(() => {
-        window.scrollBy(0, direction * speed);
-    }, 16); // 约 60fps 平滑滚动
+    autoScrollTimer = setInterval(() => { window.scrollBy(0, direction * speed); }, 16);
 }
 
 function stopAutoScroll() {
-    if (autoScrollTimer) {
-        clearInterval(autoScrollTimer);
-        autoScrollTimer = null;
-    }
+    if (autoScrollTimer) { clearInterval(autoScrollTimer); autoScrollTimer = null; }
 }
 
-// 全局监听拖拽移动事件
 document.addEventListener("dragover", function(e) {
-    if (!draggingEntryId) return; // 只有正在拖拽卡片时才生效
-
-    const threshold = 120; // 距离屏幕上下边缘多少像素时触发滚动（120px）
-    const speed = 15;      // 滚动速度，数字越大滚得越快
+    if (!draggingEntryId) return;
+    const threshold = 120;
+    const speed = 15;
     const y = e.clientY;
     const windowHeight = window.innerHeight;
-
-    if (y < threshold) {
-        // 靠近顶部，向上滚
-        startAutoScroll(-1, speed);
-    } else if (y > windowHeight - threshold) {
-        // 靠近底部，向下滚
-        startAutoScroll(1, speed);
-    } else {
-        // 在屏幕中间，停止滚动
-        stopAutoScroll();
-    }
+    if (y < threshold) { startAutoScroll(-1, speed); }
+    else if (y > windowHeight - threshold) { startAutoScroll(1, speed); }
+    else { stopAutoScroll(); }
 });
 
-// 防止在边缘外放手时还在滚
 document.addEventListener("dragleave", stopAutoScroll);
 document.addEventListener("drop", stopAutoScroll);
 

@@ -1,14 +1,9 @@
 // static/js/master_data/student_groups.js
 // Page script.
-// Plain script (no modules): functions stay global because the HTML uses inline onclick="..." handlers.
-// Shared helpers: core/api.js, core/ui.js, core/sidebar.js. Split out of the former static/app.js.
 
 let editingGroupId = null;
-
 let groupIsAdmin = false;
-
 let departmentsCache = [];
-
 let programsCache = [];
 
 function onDepartmentChange() {
@@ -51,38 +46,41 @@ function onGroupProgramChange() {
   }
 }
 
-function validateGroupField(fieldId) {
-  const el = document.getElementById(fieldId);
-  const msg = document.getElementById(fieldId + "Msg");
-  if (!el || !msg) return true;
+// Required-ness is declared in the HTML (`required`); this adds the format / range rules.
+function validateGroupForm() {
+  const form = document.getElementById("groupForm");
+  let ok = validateRequired(form);
 
-  const v = el.value.trim();
-  let err = "";
-
-  if (fieldId === "group_code") {
-    if (!v) err = "Group code is required.";
-    else if (!/^(IS|CS)-\d{2}-[A-Z]+$/i.test(v)) err = "Format must be like IS-23-AI or CS-24-BACK.";
-  } else if (fieldId === "department") {
-    if (!v) err = "Please select a department.";
-  } else if (fieldId === "program") {
-    if (!v) err = "Please select a program.";
-  } else if (fieldId === "year_override") {
-    if (v) {
-      const y = parseInt(v, 10);
-      if (isNaN(y) || y < 1 || y > 10) err = "Year override must be between 1 and 10.";
-    }
-  } else if (fieldId === "student_count") {
-    if (!v) err = "Student count is required.";
-    else {
-      const c = parseInt(v, 10);
-      if (isNaN(c) || c < 1 || c > 500) err = "Student count must be between 1 and 500.";
-    }
+  const codeEl = document.getElementById("group_code");
+  const code = codeEl.value.trim();
+  if (code && !/^(IS|CS)-\d{2}-[A-Z]+$/i.test(code)) {
+    setFieldError(codeEl, "Format must be like IS-23-AI or CS-24-BACK.");
+    ok = false;
   }
 
-  msg.textContent = err;
-  if (err) { el.classList.add("input-error"); return false; }
-  el.classList.remove("input-error");
-  return true;
+  const rules = [
+    ["year_override", 1, 10, "Year override must be between 1 and 10."],
+    ["student_count", 1, 500, "Student count must be between 1 and 500."],
+  ];
+  rules.forEach(([id, min, max, text]) => {
+    const el = document.getElementById(id);
+    const v = el.value.trim();
+    if (!v) return;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min || n > max) {
+      setFieldError(el, text);
+      ok = false;
+    }
+  });
+
+  const subEl = document.getElementById("sub_group_count");
+  const sub = Number(subEl.value);
+  if (!Number.isInteger(sub) || sub < 1) {
+    setFieldError(subEl, "Must be at least 1.");
+    ok = false;
+  }
+
+  return ok;
 }
 
 async function initStudentGroupsPage() {
@@ -126,27 +124,11 @@ async function initStudentGroupsPage() {
   } catch (e) { console.error(e); }
 
   const form = document.getElementById("groupForm");
-  ["group_code", "department", "program", "student_count"].forEach((id) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const evt = el.tagName === "SELECT" ? "change" : "input";
-    el.addEventListener(evt, () => {
-      validateGroupField(id);
-      const fm = document.getElementById("formMsg");
-      if (fm) fm.textContent = "";
-    });
-  });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const formMsg = document.getElementById("formMsg");
-    formMsg.textContent = "";
 
-    const okCode = validateGroupField("group_code");
-    const okDept = validateGroupField("department");
-    const okProgram = validateGroupField("program");
-    const okCount = validateGroupField("student_count");
-    if (!okCode || !okDept || !okProgram || !okCount) return;
+    if (!validateGroupForm()) return;
 
     const groupCode = document.getElementById("group_code").value.trim();
     const programName = document.getElementById("program").value;
@@ -180,19 +162,18 @@ async function initStudentGroupsPage() {
     const data = await r.json();
 
     if (!r.ok) {
-      formMsg.style.color = "#dc2626";
-      formMsg.textContent = data.detail || "Failed";
+      showNotice(data.detail || "Failed", "error");
       return;
     }
 
-    formMsg.style.color = "#16a34a";
-    formMsg.textContent = editingGroupId ? "Student group updated" : "Student group created";
+    showNotice(editingGroupId ? "Student group updated" : "Student group created", "success");
 
     editingGroupId = null;
     document.getElementById("formSubmitBtn").textContent = "Save Group";
     document.getElementById("formTitle").textContent = "Add Student Group";
     form.reset();
     onDepartmentChange();
+    clearFormErrors(form);
 
     loadStudentGroups();
   });
@@ -210,18 +191,18 @@ async function loadStudentGroups() {
 
   document.getElementById("countLabel").textContent = `${groups.length} group(s)`;
 
-  if (groups.length === 0) { tbody.innerHTML = `<tr><td colspan="8" style="color:#888;">No groups yet.</td></tr>`; return; }
+  if (groups.length === 0) { tbody.innerHTML = `<tr><td colspan="8" class="empty-row">No groups yet.</td></tr>`; return; }
 
   tbody.innerHTML = groups.map(g => {
     let currentYear = g.current_year ? `Year ${g.current_year}` : "-";
-    if (g.year_override) currentYear += ` <span style="color:#dc2626;font-size:11px;">(override)</span>`;
+    if (g.year_override) currentYear += ` <span class="override-tag">(override)</span>`;
 
     return `
       <tr>
         <td><b>${escapeHTML(g.group_code)}</b></td>
         <td>${g.program ? `<span class="badge">${escapeHTML(g.program)}</span>` : "-"}</td>
-        <td>${g.track ? `<span class="badge badge-track">${escapeHTML(g.track)}</span>` : "-"}</td>
-        <td>${g.department ? `<span class="badge badge-dept">${escapeHTML(g.department)}</span>` : "-"}</td>
+        <td>${g.track ? `<span class="badge badge-sky">${escapeHTML(g.track)}</span>` : "-"}</td>
+        <td>${g.department ? `<span class="badge badge-indigo">${escapeHTML(g.department)}</span>` : "-"}</td>
         <td>${g.enrollment_year || "-"}</td>
         <td>${currentYear}</td>
         <td>${g.student_count}</td>
@@ -242,6 +223,8 @@ async function editGroup(id) {
   const list = await res.json();
   const g = list.find(x => x.id === id);
   if (!g) return;
+
+  clearFormErrors(document.getElementById("groupForm"));
 
   document.getElementById("group_code").value = g.group_code;
   document.getElementById("student_count").value = g.student_count;

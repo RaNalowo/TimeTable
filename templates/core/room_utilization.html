@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Room Utilization</title>
+  <link rel="stylesheet" href="/static/css/base.css" />
+  <style>
+    /* Title card */
+    header.page-header {
+      display: flex; align-items: center; gap: 16px;
+      padding: 24px; margin-bottom: 24px;
+      background: linear-gradient(135deg, var(--indigo-bg) 0%, var(--card) 55%);
+      border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+    }
+    header.page-header::before {
+      content: "domain";
+      font-family: 'Material Symbols Outlined';
+      font-size: 26px;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 48px; height: 48px; border-radius: 14px;
+      background: var(--indigo-fg); color: #ffffff;
+    }
+    header.page-header h1 { font-size: 24px; }
+
+    /* Stats */
+    #statsGrid { display: none; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    #statsGrid.show { display: grid; }
+    .stat-card { display: flex; align-items: center; gap: 16px; padding: 20px; margin: 0; }
+    .stat-icon {
+      width: 48px; height: 48px; border-radius: 14px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .stat-icon .material-symbols-outlined { font-size: 26px; }
+    .stat-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-value { font-size: 26px; font-weight: 700; line-height: 1.2; }
+    .ic-blue  { background: var(--blue-bg);  color: var(--blue-fg); }
+    .ic-green { background: var(--green-bg); color: var(--green-fg); }
+    .ic-amber { background: var(--amber-bg); color: var(--amber-fg); }
+    .ic-rose  { background: var(--rose-bg);  color: var(--rose-fg); }
+    .v-green { color: var(--green-fg); }
+    .v-amber { color: var(--amber-fg); }
+    .v-rose  { color: var(--rose-fg); }
+
+    /* Filter */
+    .filter-card { padding: 16px; margin-bottom: 24px; }
+    .filter-card .filter-input { margin: 0; }
+
+    /* Room cards */
+    #roomList { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .list-msg { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 32px; font-size: 14px; }
+    .room-card { margin: 0; padding: 20px; border-left: 4px solid var(--border); }
+    .room-card.low  { border-left-color: var(--green-fg); }
+    .room-card.mid  { border-left-color: var(--amber-fg); }
+    .room-card.high { border-left-color: var(--rose-fg); }
+    .room-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .room-name { display: flex; align-items: center; gap: 10px; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 17px; }
+    .room-name .material-symbols-outlined { font-size: 22px; }
+    .room-name.low .material-symbols-outlined  { color: var(--green-fg); }
+    .room-name.mid .material-symbols-outlined  { color: var(--amber-fg); }
+    .room-name.high .material-symbols-outlined { color: var(--rose-fg); }
+    .room-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0; font-size: 13px; color: var(--muted); }
+    .progress-row { display: flex; align-items: center; gap: 12px; }
+    .progress-bg { flex: 1; height: 8px; background: var(--field); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width 0.5s; }
+    .progress-fill.low  { background: var(--green-fg); }
+    .progress-fill.mid  { background: var(--amber-fg); }
+    .progress-fill.high { background: var(--rose-fg); }
+    .pct { font-weight: 700; font-size: 14px; min-width: 44px; text-align: right; }
+    .pct.low  { color: var(--green-fg); }
+    .pct.mid  { color: var(--amber-fg); }
+    .pct.high { color: var(--rose-fg); }
+
+    @media (max-width: 1000px) { #statsGrid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 768px) {
+      #roomList { grid-template-columns: 1fr; }
+      header.page-header { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div id="sidebar-mount"></div>
+    <main class="main-content">
+
+      <header class="page-header">
+        <h1>Room Utilization Analytics</h1>
+        <a href="/dashboard.html" class="btn btn-soft" style="margin-left:auto; text-decoration:none;">
+          <span class="material-symbols-outlined" style="font-size:18px;">arrow_back</span> Back to Dashboard
+        </a>
+      </header>
+
+      <div id="statsGrid">
+        <div class="card stat-card">
+          <div class="stat-icon ic-blue"><span class="material-symbols-outlined">meeting_room</span></div>
+          <div><div class="stat-label">Total Rooms</div><div class="stat-value" id="statTotal">0</div></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon ic-green"><span class="material-symbols-outlined">trending_down</span></div>
+          <div><div class="stat-label">Low Usage (&lt;50%)</div><div class="stat-value v-green" id="statLow">0</div></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon ic-amber"><span class="material-symbols-outlined">trending_flat</span></div>
+          <div><div class="stat-label">Moderate (50-79%)</div><div class="stat-value v-amber" id="statMid">0</div></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon ic-rose"><span class="material-symbols-outlined">trending_up</span></div>
+          <div><div class="stat-label">High Usage (80%+)</div><div class="stat-value v-rose" id="statHigh">0</div></div>
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <input type="text" id="roomFilter" class="filter-input" placeholder="Filter by room name or type..." oninput="applyRoomFilter()" />
+      </div>
+
+      <div id="roomList">
+        <div class="list-msg">Loading analysis...</div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="/static/js/core/api.js"></script>
+  <script src="/static/js/core/sidebar.js"></script>
+  <script>
+    let allRooms = [];
+
+    function level(u) { return u >= 80 ? "high" : u >= 50 ? "mid" : "low"; }
+    const LEVEL_LABEL = { high: "HIGH USAGE", mid: "MODERATE", low: "LOW USAGE" };
+    const LEVEL_BADGE = { high: "badge-rose", mid: "badge-amber", low: "badge-green" };
+
+    async function loadData() {
+      const res = await apiFetch(API + "/dashboard/room-utilization", { headers: { "Authorization": "Bearer " + getToken() } });
+      if (!res.ok) return;
+      allRooms = await res.json();
+      renderStats();
+      renderList();
+    }
+
+    function renderStats() {
+      document.getElementById("statTotal").textContent = allRooms.length;
+      document.getElementById("statLow").textContent = allRooms.filter(r => level(r.utilization) === "low").length;
+      document.getElementById("statMid").textContent = allRooms.filter(r => level(r.utilization) === "mid").length;
+      document.getElementById("statHigh").textContent = allRooms.filter(r => level(r.utilization) === "high").length;
+      document.getElementById("statsGrid").classList.add("show");
+    }
+
+    function renderList() {
+      const list = document.getElementById("roomList");
+
+      if (allRooms.length === 0) {
+        list.innerHTML = `<div class="list-msg">No room data available.</div>`;
+        return;
+      }
+
+      list.innerHTML = allRooms.map(r => {
+        const lv = level(r.utilization);
+        const search = (String(r.room_name) + " " + String(r.room_type)).toLowerCase();
+        return `
+          <div class="card room-card ${lv}" data-search-text="${escapeHTML(search)}">
+            <div class="room-head">
+              <div class="room-name ${lv}">
+                <span class="material-symbols-outlined">meeting_room</span>
+                ${escapeHTML(r.room_name)}
+              </div>
+              <span class="badge ${LEVEL_BADGE[lv]}">${LEVEL_LABEL[lv]}</span>
+            </div>
+            <div class="room-meta">
+              <span>Capacity: <b>${r.capacity}</b></span>
+              <span class="badge">${escapeHTML(r.room_type)}</span>
+            </div>
+            <div class="progress-row">
+              <div class="progress-bg"><div class="progress-fill ${lv}" style="width:${r.utilization}%;"></div></div>
+              <span class="pct ${lv}">${r.utilization}%</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      applyRoomFilter();
+    }
+
+    function applyRoomFilter() {
+      const q = document.getElementById("roomFilter").value.toLowerCase().trim();
+      const cards = document.querySelectorAll(".room-card");
+      let visible = 0;
+
+      cards.forEach(card => {
+        const match = (card.getAttribute("data-search-text") || "").includes(q);
+        card.style.display = match ? "" : "none";
+        if (match) visible++;
+      });
+
+      const list = document.getElementById("roomList");
+      let msg = document.getElementById("filterEmptyMsg");
+      if (visible === 0 && cards.length > 0) {
+        if (!msg) {
+          msg = document.createElement("div");
+          msg.id = "filterEmptyMsg";
+          msg.className = "list-msg";
+          msg.textContent = "No rooms match your filter.";
+          list.appendChild(msg);
+        }
+        msg.style.display = "";
+      } else if (msg) {
+        msg.style.display = "none";
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", loadData);
+  </script>
+</body>
+</html>

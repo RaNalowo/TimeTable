@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Teacher Workload Report</title>
+  <link rel="stylesheet" href="/static/css/base.css" />
+  <style>
+    /* Title card */
+    header.page-header {
+      display: flex; align-items: center; gap: 16px;
+      padding: 24px; margin-bottom: 24px;
+      background: linear-gradient(135deg, var(--indigo-bg) 0%, var(--card) 55%);
+      border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+    }
+    header.page-header::before {
+      content: "domain";
+      font-family: 'Material Symbols Outlined';
+      font-size: 26px;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 48px; height: 48px; border-radius: 14px;
+      background: var(--indigo-fg); color: #ffffff;
+    }
+    header.page-header h1 { font-size: 24px; }
+
+    /* Stats */
+    #statsGrid { display: none; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    #statsGrid.show { display: grid; }
+    .stat-card { display: flex; align-items: center; gap: 16px; padding: 20px; margin: 0; }
+    .stat-icon {
+      width: 48px; height: 48px; border-radius: 14px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .stat-icon .material-symbols-outlined { font-size: 26px; }
+    .stat-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-value { font-size: 26px; font-weight: 700; line-height: 1.2; }
+    .ic-blue  { background: var(--blue-bg);  color: var(--blue-fg); }
+    .ic-green { background: var(--green-bg); color: var(--green-fg); }
+    .ic-amber { background: var(--amber-bg); color: var(--amber-fg); }
+    .ic-rose  { background: var(--rose-bg);  color: var(--rose-fg); }
+    .v-green { color: var(--green-fg); }
+    .v-amber { color: var(--amber-fg); }
+    .v-rose  { color: var(--rose-fg); }
+
+    /* Filter */
+    .filter-card { padding: 16px; margin-bottom: 24px; }
+    .filter-card .filter-input { margin: 0; }
+
+    /* Teacher cards */
+    #workloadList { display: flex; flex-direction: column; gap: 16px; }
+    .list-msg { text-align: center; color: var(--muted); padding: 32px; font-size: 14px; }
+    .workload-card { margin: 0; padding: 20px; border-left: 4px solid var(--border); }
+    .workload-card.low  { border-left-color: var(--green-fg); }
+    .workload-card.mid  { border-left-color: var(--amber-fg); }
+    .workload-card.high { border-left-color: var(--rose-fg); }
+    .wl-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .wl-name { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 17px; }
+    .wl-name .material-symbols-outlined { font-size: 22px; }
+    .wl-name.low .material-symbols-outlined  { color: var(--green-fg); }
+    .wl-name.mid .material-symbols-outlined  { color: var(--amber-fg); }
+    .wl-name.high .material-symbols-outlined { color: var(--rose-fg); }
+    .progress-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+    .progress-bg { flex: 1; height: 8px; background: var(--field); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width 0.5s; }
+    .progress-fill.low  { background: var(--green-fg); }
+    .progress-fill.mid  { background: var(--amber-fg); }
+    .progress-fill.high { background: var(--rose-fg); }
+    .hrs { font-weight: 700; font-size: 14px; min-width: 90px; text-align: right; }
+    .hrs.low  { color: var(--green-fg); }
+    .hrs.mid  { color: var(--amber-fg); }
+    .hrs.high { color: var(--rose-fg); }
+
+    @media (max-width: 1000px) { #statsGrid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 768px) { header.page-header { flex-wrap: wrap; } }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div id="sidebar-mount"></div>
+    <main class="main-content">
+
+      <header class="page-header">
+        <h1>Teacher Workload Report</h1>
+        <a href="/dashboard.html" class="btn btn-soft" style="margin-left:auto; text-decoration:none;">
+          <span class="material-symbols-outlined" style="font-size:18px;">arrow_back</span> Back to Dashboard
+        </a>
+      </header>
+
+      <div id="statsGrid">
+        <div class="card stat-card">
+          <div class="stat-icon ic-blue"><span class="material-symbols-outlined">groups</span></div>
+          <div><div class="stat-label">Total Faculty</div><div class="stat-value" id="statTotal">0</div></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon ic-green"><span class="material-symbols-outlined">check_circle</span></div>
+          <div><div class="stat-label">Normal (&lt;70%)</div><div class="stat-value v-green" id="statLow">0</div></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon ic-amber"><span class="material-symbols-outlined">timelapse</span></div>
+          <div><div class="stat-label">Near Limit (70-99%)</div><div class="stat-value v-amber" id="statMid">0</div></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon ic-rose"><span class="material-symbols-outlined">warning_amber</span></div>
+          <div><div class="stat-label">At Limit (100%)</div><div class="stat-value v-rose" id="statHigh">0</div></div>
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <input type="text" id="teacherFilter" class="filter-input" placeholder="Filter by teacher name or department..." oninput="applyTeacherFilter()" />
+      </div>
+
+      <div id="workloadList">
+        <div class="list-msg">Loading analysis...</div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="/static/js/core/api.js"></script>
+  <script src="/static/js/core/sidebar.js"></script>
+  <script>
+    let allTeachers = [];
+
+    function pct(t) { return Math.min((t.current_hours / (t.max_hours || 1)) * 100, 100); }
+    function level(t) { const p = pct(t); return p >= 100 ? "high" : p >= 70 ? "mid" : "low"; }
+    const LEVEL_LABEL = { high: "AT LIMIT", mid: "NEAR LIMIT", low: "NORMAL" };
+    const LEVEL_BADGE = { high: "badge-rose", mid: "badge-amber", low: "badge-green" };
+
+    async function loadData() {
+      const res = await apiFetch(API + "/dashboard/teacher-workload", { headers: { "Authorization": "Bearer " + getToken() } });
+      if (!res.ok) return;
+      allTeachers = await res.json();
+      renderStats();
+      renderList();
+    }
+
+    function renderStats() {
+      document.getElementById("statTotal").textContent = allTeachers.length;
+      document.getElementById("statLow").textContent = allTeachers.filter(t => level(t) === "low").length;
+      document.getElementById("statMid").textContent = allTeachers.filter(t => level(t) === "mid").length;
+      document.getElementById("statHigh").textContent = allTeachers.filter(t => level(t) === "high").length;
+      document.getElementById("statsGrid").classList.add("show");
+    }
+
+    function renderList() {
+      const list = document.getElementById("workloadList");
+
+      if (allTeachers.length === 0) {
+        list.innerHTML = `<div class="list-msg">No teacher data available.</div>`;
+        return;
+      }
+
+      list.innerHTML = allTeachers.map(t => {
+        const lv = level(t);
+        const search = (String(t.name) + " " + String(t.department)).toLowerCase();
+        return `
+          <div class="card workload-card ${lv}" data-search-text="${escapeHTML(search)}">
+            <div class="wl-head">
+              <div class="wl-name ${lv}">
+                <span class="material-symbols-outlined">person</span>
+                ${escapeHTML(t.name)}
+                <span class="badge badge-indigo">${escapeHTML(t.department)}</span>
+              </div>
+              <span class="badge ${LEVEL_BADGE[lv]}">${LEVEL_LABEL[lv]}</span>
+            </div>
+            <div class="progress-row">
+              <div class="progress-bg"><div class="progress-fill ${lv}" style="width:${pct(t)}%;"></div></div>
+              <span class="hrs ${lv}">${t.current_hours} / ${t.max_hours} hrs</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      applyTeacherFilter();
+    }
+
+    function applyTeacherFilter() {
+      const q = document.getElementById("teacherFilter").value.toLowerCase().trim();
+      const cards = document.querySelectorAll(".workload-card");
+      let visible = 0;
+
+      cards.forEach(card => {
+        const match = (card.getAttribute("data-search-text") || "").includes(q);
+        card.style.display = match ? "" : "none";
+        if (match) visible++;
+      });
+
+      const list = document.getElementById("workloadList");
+      let msg = document.getElementById("filterEmptyMsg");
+      if (visible === 0 && cards.length > 0) {
+        if (!msg) {
+          msg = document.createElement("div");
+          msg.id = "filterEmptyMsg";
+          msg.className = "list-msg";
+          msg.textContent = "No teachers match your filter.";
+          list.appendChild(msg);
+        }
+        msg.style.display = "";
+      } else if (msg) {
+        msg.style.display = "none";
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", loadData);
+  </script>
+</body>
+</html>

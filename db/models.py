@@ -277,3 +277,21 @@ class ChangeRequest(Base):
 
     entry = relationship("ScheduleEntry")
     requester = relationship("User")
+
+
+class FacultyRoomBooking(Base):
+    __tablename__ = "faculty_room_bookings"
+    id = Column(Integer, primary_key=True, index=True)
+    teacher_id = Column(Integer, ForeignKey("teachers.id"), nullable=False)
+    room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
+    day = Column(String, nullable=False)
+    time_slot_id = Column(Integer, ForeignKey("time_slots.id"), nullable=False)
+    reason = Column(String, nullable=False)
+    admin_note = Column(String, nullable=True)
+    status = Column(String, default="pending")  # pending, approved, rejected
+    teacher_notified = Column(Boolean, default=True) # ★ True 表示已通知或无变化，False 表示有新结果未查看
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    teacher = relationship("Teacher")
+    room = relationship("Room")
+    time_slot = relationship("TimeSlot")

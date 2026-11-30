@@ -6,74 +6,67 @@
   <title>Manage Curriculum</title>
   <link rel="stylesheet" href="/static/css/base.css" />
   <style>
-
-    /* 表单 Grid 布局 */
     form#courseForm {
-      display: grid; gap: 16px;
-      /* 稍微调大最小宽度，防止下拉框被挤压 */
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      column-gap: 16px;
+      row-gap: 4px;
       align-items: start;
     }
-
-    form#courseForm input, form#courseForm select {
-      padding: 8px 10px; border: 1px solid #ccc;
-      border-radius: 6px; font-size: 14px; width: 100%;
-      height: 38px; /* 统一高度 */
-    }
-
-    form#courseForm input:disabled, form#courseForm select:disabled {
-      background: #e5e7eb; color: #9ca3af; cursor: not-allowed;
-    }
-
-    form#courseForm input.input-error, form#courseForm select.input-error {
-      border: 2px solid #dc2626;
-    }
+    form#courseForm .btn { width: 200px; height: 46px; grid-column: 1 / -1; margin-top: 8px; }
 
     .checkbox-field {
-      display: flex; align-items: center; gap: 8px; height: 38px;
-      font-size: 14px; color: #333; white-space: nowrap;
+      display: flex; align-items: center; gap: 10px; height: 46px;
+      padding-left: 4px;
     }
     .checkbox-field input[type="checkbox"] {
-      width: 16px; height: 16px; margin: 0; cursor: pointer;
+      width: 18px; height: 18px; margin: 0; cursor: pointer; accent-color: var(--primary);
     }
+    .checkbox-field label { font-size: 14px; font-weight: 500; color: var(--text); cursor: pointer; }
 
-    form#courseForm button {
-      padding: 9px 14px; background: #2563eb; color: #fff;
-      border: none; border-radius: 6px; cursor: pointer;
-      height: 38px; font-weight: 600; font-size: 14px;
-      transition: background 0.15s;
-    }
-    form#courseForm button:hover { background: #1d4ed8; }
+    #formMsg { min-height: 20px; margin: 0; font-size: 13px; font-weight: 600; }
+    #accessMsg { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+    #accessMsg:empty { display: none; }
+    .empty-row { color: var(--muted); }
 
-    #formMsg { margin: 12px 0 0; font-size: 14px; min-height: 18px; font-weight: 500; }
+    /* Filter bar */
+    .toolbar-filter { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+    .toolbar-filter .filter-input { width: 300px; }
+    .toolbar-filter select { width: 260px; }
 
-    /* 表格 */
-    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
-    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #eee; }
-    th { background: #f9fafb; font-weight: 600; color: #374151; }
-    tr:hover { background: #f9fafb; }
-
-    .badge {
-      display: inline-block; padding: 2px 10px; border-radius: 10px;
-      font-size: 12px; background: #e0e7ff; color: #3730a3;
-      white-space: nowrap;
-    }
     .split {
-      font-family: monospace; font-size: 12px;
-      background: #f3f4f6; padding: 2px 6px; border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px;
+      background: var(--field); color: var(--text);
+      padding: 2px 6px; border-radius: 6px;
     }
 
-    /* 过滤栏 */
-    .toolbar-filter {
-      display: flex; gap: 12px; align-items: center; margin-bottom: 12px;
-      flex-wrap: wrap;
+    /* Curriculum table: fits the page, no horizontal scroll */
+    .panel table { table-layout: fixed; width: 100%; }
+    .panel table th,
+    .panel table td { padding: 12px 8px; vertical-align: top; overflow-wrap: anywhere; }
+    .panel table th { font-size: 11px; letter-spacing: 0.03em; line-height: 1.3; }
+
+    .panel table th:nth-child(1), #courseTable td:nth-child(1)  { width: 8%; }
+    .panel table th:nth-child(2), #courseTable td:nth-child(2)  { width: 15%; }
+    .panel table th:nth-child(3), #courseTable td:nth-child(3)  { width: 11%; }
+    .panel table th:nth-child(4), #courseTable td:nth-child(4)  { width: 7%; }
+    .panel table th:nth-child(5), #courseTable td:nth-child(5)  { width: 9%; }
+    .panel table th:nth-child(6), #courseTable td:nth-child(6)  { width: 11%; }
+    .panel table th:nth-child(7), #courseTable td:nth-child(7)  { width: 7%; }
+    .panel table th:nth-child(8), #courseTable td:nth-child(8)  { width: 8%; }
+    .panel table th:nth-child(9), #courseTable td:nth-child(9)  { width: 13%; }
+    .panel table th:nth-child(10), #courseTable td:nth-child(10) { width: 11%; }
+
+    #courseTable .badge { white-space: normal; border-radius: 10px; padding: 4px 9px; line-height: 1.35; }
+    #courseTable .btn-edit,
+    #courseTable .btn-del { margin: 0 4px 4px 0; padding: 6px 10px; }
+
+    @media (max-width: 1100px) {
+      form#courseForm { grid-template-columns: repeat(3, 1fr); }
     }
-    .toolbar-filter input, .toolbar-filter select {
-      padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px;
-      font-size: 14px; outline: none;
-    }
-    .toolbar-filter input:focus, .toolbar-filter select:focus {
-      border-color: #2563eb;
+    @media (max-width: 700px) {
+      form#courseForm { grid-template-columns: 1fr; }
+      form#courseForm .btn { width: 100%; }
     }
   </style>
 </head>
@@ -93,17 +86,17 @@
         <form id="courseForm" novalidate>
           <!-- Row 1 -->
           <div class="form-field">
-            <input id="course_code" placeholder="Course Code (e.g., CS102)" />
+            <input id="course_code" placeholder="Course Code (e.g., CS102)" required />
             <div class="field-msg" id="course_codeMsg"></div>
           </div>
 
           <div class="form-field">
-            <input id="course_name" placeholder="Course Name" />
+            <input id="course_name" placeholder="Course Name" required />
             <div class="field-msg" id="course_nameMsg"></div>
           </div>
 
           <div class="form-field">
-            <select id="department" onchange="onCourseDeptChange()">
+            <select id="department" onchange="onCourseDeptChange()" required>
               <option value="">-- Select department --</option>
               <option value="Engineering and Natural Sciences">Engineering and Natural Sciences</option>
               <option value="Education and Humanities">Education and Humanities</option>
@@ -114,25 +107,25 @@
           </div>
 
           <div class="form-field">
-            <select id="program_id" onchange="onCourseProgramChange()">
+            <select id="program_id" onchange="onCourseProgramChange()" required>
               <option value="">-- Select program --</option>
             </select>
             <div class="field-msg" id="program_idMsg"></div>
           </div>
 
           <div class="form-field">
-            <input id="credits" type="text" inputmode="numeric" placeholder="ECTS Credits (1-30)" />
+            <input id="credits" type="text" inputmode="numeric" placeholder="ECTS Credits (1-30)" required />
             <div class="field-msg" id="creditsMsg"></div>
           </div>
 
           <!-- Row 2 -->
           <div class="form-field">
-            <input id="semester_level" placeholder="Semester Level (e.g., Year 2 Fall)" />
+            <input id="semester_level" placeholder="Semester Level (optional)" />
             <div class="field-msg" id="semester_levelMsg"></div>
           </div>
 
           <div class="form-field">
-            <input id="total_hours" type="text" inputmode="numeric" placeholder="Total Hours / week" />
+            <input id="total_hours" type="text" inputmode="numeric" placeholder="Total Hours / week" required />
             <div class="field-msg" id="total_hoursMsg"></div>
           </div>
 
@@ -164,9 +157,7 @@
             <div class="field-msg" id="trackMsg"></div>
           </div>
 
-          <button type="submit" id="formSubmitBtn" style="grid-column: 1 / -1; width: 200px; margin-top: 10px;">
-            Save Course
-          </button>
+          <button type="submit" id="formSubmitBtn" class="btn">Save Course</button>
         </form>
 
         <p id="formMsg"></p>
@@ -175,11 +166,10 @@
       <!-- Curriculum Directory Table -->
       <div class="panel">
         <h2>Curriculum Directory</h2>
-        <p id="accessMsg" style="font-size:13px;color:#888; margin-top:-5px; margin-bottom: 15px;"></p>
+        <p id="accessMsg"></p>
 
-        <!-- Filter 区域 -->
         <div class="toolbar-filter">
-          <input id="courseFilter" placeholder="Search courses..." oninput="filterCourses()" style="width:240px;" />
+          <input id="courseFilter" class="filter-input" placeholder="Search courses..." oninput="filterCourses()" />
           <select id="filterProgram" onchange="filterCourses()">
             <option value="all">All Programs</option>
             <!-- dynamically filled by JS -->

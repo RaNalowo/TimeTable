@@ -67,6 +67,9 @@ def scan_conflicts(db, entries=None):
         active = get_active_semester(db)
         entries = db.query(ScheduleEntry).filter_by(semester_id=active.id).all() if active else []
 
+    # ★ 核心修改：过滤掉老师的空闲教室预约（它不参与任何课时、容量、撞课检查）
+    entries = [e for e in entries if e.session_type != "faculty_booking"]
+
     rooms = {r.id: r for r in db.query(Room).all()}
     teachers = {t.id: t for t in db.query(Teacher).all()}
 

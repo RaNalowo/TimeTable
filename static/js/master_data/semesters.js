@@ -1,32 +1,43 @@
 // static/js/master_data/semesters.js
 // Page script.
-// Plain script (no modules): functions stay global because the HTML uses inline onclick="..." handlers.
-// Shared helpers: core/api.js, core/ui.js, core/sidebar.js. Split out of the former static/app.js.
 
 let editingSemesterId = null;
-
 let semesterIsAdmin = false;
 
-function validateSemesterField(fieldId) {
-  const inputEl = document.getElementById(fieldId);
-  const msgEl = document.getElementById(fieldId + "Msg");
-  if (!inputEl || !msgEl) return true;
+const SEMESTER_NAME_RE = /^(\d{4})\s+(Fall|Spring|Summer)$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-  const value = inputEl.value.trim();
-  let errorMsg = "";
+// Required-ness is declared in the HTML (`required`); this adds the format rules.
+function validateSemesterForm() {
+  const form = document.getElementById("semesterForm");
+  let ok = validateRequired(form);
 
-  if (fieldId === "name") {
-    if (!value) errorMsg = "Semester name is required.";
-    else if (!/^(\d{4})\s+(Fall|Spring|Summer)$/i.test(value)) errorMsg = "Format must be like '2025 Fall' or '2026 Spring'.";
-  } else if (fieldId === "start_date" || fieldId === "end_date") {
-    if (!value) errorMsg = fieldId === "start_date" ? "Start date is required." : "End date is required.";
-    else if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) errorMsg = "Date must be in format YYYY-MM-DD (e.g., 2026-09-01).";
+  const nameEl = document.getElementById("name");
+  const startEl = document.getElementById("start_date");
+  const endEl = document.getElementById("end_date");
+
+  const name = nameEl.value.trim();
+  if (name && !SEMESTER_NAME_RE.test(name)) {
+    setFieldError(nameEl, "Format must be like '2025 Fall' or '2026 Spring'.");
+    ok = false;
   }
 
-  msgEl.textContent = errorMsg;
-  if (errorMsg) { inputEl.classList.add("input-error"); return false; }
-  inputEl.classList.remove("input-error");
-  return true;
+  [[startEl, "Start"], [endEl, "End"]].forEach(([el]) => {
+    const v = el.value.trim();
+    if (v && !DATE_RE.test(v)) {
+      setFieldError(el, "Date must be in format YYYY-MM-DD (e.g., 2026-09-01).");
+      ok = false;
+    }
+  });
+
+  const s = startEl.value.trim();
+  const e = endEl.value.trim();
+  if (s && e && DATE_RE.test(s) && DATE_RE.test(e) && s >= e) {
+    setFieldError(endEl, "End date must be after start date.");
+    ok = false;
+  }
+
+  return ok;
 }
 
 async function initSemestersPage() {
@@ -55,42 +66,17 @@ async function initSemestersPage() {
   }
 
   const form = document.getElementById("semesterForm");
-  ["name", "start_date", "end_date"].forEach((id) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener("input", () => {
-      validateSemesterField(id);
-      const fm = document.getElementById("formMsg");
-      if (fm) fm.textContent = "";
-    });
-  });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const formMsg = document.getElementById("formMsg");
-    formMsg.textContent = "";
 
-    const okName = validateSemesterField("name");
-    const okStart = validateSemesterField("start_date");
-    const okEnd = validateSemesterField("end_date");
-    if (!okName || !okStart || !okEnd) return;
+    if (!validateSemesterForm()) return;
 
     const name = document.getElementById("name").value.trim();
     const start_date = document.getElementById("start_date").value.trim();
     const end_date = document.getElementById("end_date").value.trim();
 
-    if (start_date >= end_date) {
-      document.getElementById("end_dateMsg").textContent = "End date must be after start date.";
-      document.getElementById("end_date").classList.add("input-error");
-      return;
-    }
-
-    const m = name.match(/^(\d{4})\s+(Fall|Spring|Summer)$/i);
-    if (!m) {
-      document.getElementById("nameMsg").textContent = "Semester name must be like '2025 Fall' or '2026 Spring'.";
-      document.getElementById("name").classList.add("input-error");
-      return;
-    }
+    const m = name.match(SEMESTER_NAME_RE);
     const academic_year = parseInt(m[1], 10);
     const term = m[2].charAt(0).toUpperCase() + m[2].slice(1).toLowerCase();
 
@@ -109,38 +95,26 @@ async function initSemestersPage() {
     if (!r.ok) {
       if (r.status === 422 && Array.isArray(data.detail)) {
         const field = data.detail[0].loc[data.detail[0].loc.length - 1];
-        const map = { "name": "nameMsg", "academic_year": "nameMsg", "term": "nameMsg", "start_date": "start_dateMsg", "end_date": "end_dateMsg" };
-        const msgId = map[field] || "nameMsg";
-        const inputId = msgId.replace("Msg", "");
-        document.getElementById(msgId).textContent = data.detail[0].msg;
-        document.getElementById(inputId).classList.add("input-error");
+        const map = { "name": "name", "academic_year": "name", "term": "name", "start_date": "start_date", "end_date": "end_date" };
+        setFieldError(map[field] || "name", data.detail[0].msg);
       } else {
         const detail = typeof data.detail === "string" ? data.detail : "Failed";
         if (detail.toLowerCase().includes("name")) {
-          document.getElementById("nameMsg").textContent = detail;
-          document.getElementById("name").classList.add("input-error");
+          setFieldError("name", detail);
         } else {
-          formMsg.style.color = "#dc2626";
-          formMsg.textContent = detail;
+          showNotice(detail, "error");
         }
       }
       return;
     }
 
-    formMsg.style.color = "#16a34a";
-    formMsg.textContent = editingSemesterId ? "Semester updated successfully" : "Semester created successfully";
+    showNotice(editingSemesterId ? "Semester updated successfully" : "Semester created successfully", "success");
 
     editingSemesterId = null;
     document.getElementById("formSubmitBtn").textContent = "Save Semester";
     document.getElementById("formTitle").textContent = "Add Semester";
     form.reset();
-
-    ["name", "start_date", "end_date"].forEach((id) => {
-      const msgEl = document.getElementById(id + "Msg");
-      if (msgEl) msgEl.textContent = "";
-      const inputEl = document.getElementById(id);
-      if (inputEl) inputEl.classList.remove("input-error");
-    });
+    clearFormErrors(form);
 
     loadSemesters();
   });
@@ -159,7 +133,7 @@ async function loadSemesters() {
   const active = semesters.find(s => s.is_active);
   document.getElementById("activeSemesterLabel").textContent = active ? `Active: ${active.name}` : "No active semester";
 
-  if (semesters.length === 0) { tbody.innerHTML = `<tr><td colspan="5" style="color:#888;">No semesters yet.</td></tr>`; return; }
+  if (semesters.length === 0) { tbody.innerHTML = `<tr><td colspan="5" class="empty-row">No semesters yet.</td></tr>`; return; }
 
   tbody.innerHTML = semesters.map(s => `
     <tr>
@@ -185,6 +159,8 @@ async function editSemester(id) {
   const s = list.find(x => x.id === id);
   if (!s) return;
 
+  clearFormErrors(document.getElementById("semesterForm"));
+
   document.getElementById("name").value = s.name;
   document.getElementById("start_date").value = s.start_date;
   document.getElementById("end_date").value = s.end_date;
@@ -198,7 +174,7 @@ async function editSemester(id) {
 async function activateSemester(id) {
   const res = await apiFetch(API + "/semesters/" + id + "/activate", { method: "POST", headers: { "Authorization": "Bearer " + getToken() } });
   const data = await res.json();
-  if (!res.ok) { alert(data.detail || "Failed to activate"); return; }
+  if (!res.ok) { showNotice(data.detail || "Failed to activate", "error"); return; }
   loadSemesters();
 }
 

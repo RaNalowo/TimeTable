@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Room Vacancy Search - UniSchedule AI</title>
+  <link rel="stylesheet" href="/static/css/base.css" />
+  <style>
+    /* ★ 核心修改：统一网格布局，确保底部完美对齐 */
+    .search-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 140px;
+      column-gap: 16px;
+      align-items: end; /* 底部对齐 */
+      margin-bottom: 20px;
+    }
+    .search-form .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .search-form label {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    /* ★ 统一输入框、下拉框和按钮的尺寸 */
+    .search-form select,
+    .search-form input[type="text"],
+    .search-form .btn {
+      height: 46px !important;
+      border-radius: 10px;
+      font-size: 14px;
+      box-sizing: border-box;
+      width: 100%;
+      margin: 0;
+    }
+
+    .search-form select,
+    .search-form input[type="text"] {
+      padding: 0 14px;
+      border: 1px solid var(--border);
+      background-color: var(--field);
+      color: var(--text);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    /* 自定义下拉箭头，更美观 */
+    .search-form select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2345464d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      background-size: 16px;
+      padding-right: 40px;
+      cursor: pointer;
+    }
+
+    .search-form input[type="text"]:focus,
+    .search-form select:focus {
+      outline: none;
+      border-color: var(--blue-fg);
+      background-color: var(--card);
+      box-shadow: 0 0 0 3px var(--blue-bg);
+    }
+
+    .search-form .btn {
+      background-color: #2563eb;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 600;
+      transition: background-color 0.2s;
+    }
+    .search-form .btn:hover {
+      background-color: #1d4ed8;
+    }
+
+    /* Result cards */
+    #resultContainer { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+    .result-msg { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 40px 0; font-size: 14px; }
+    .result-msg.error { color: var(--danger); }
+    .room-card {
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 20px; margin: 0;
+    }
+    .room-card h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; color: var(--blue-fg); }
+    .room-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+    .room-row b { color: var(--text); font-weight: 600; }
+    .room-row .truncate { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+    .room-card .btn { width: 100%; margin-top: 14px; }
+
+    /* Floating requests button + drawer */
+    #reqToggleBtn {
+      display: none; position: fixed; right: 20px; top: 100px; z-index: 1400;
+      align-items: center; gap: 8px; padding: 10px 16px; cursor: pointer;
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 12px; box-shadow: var(--shadow-md); font-weight: 700; font-size: 14px;
+    }
+    #reqToggleBtn:hover { background: var(--field); }
+    #reqToggleBtn .count-badge {
+      display: none; min-width: 20px; height: 20px; padding: 0 6px;
+      align-items: center; justify-content: center;
+      background: var(--danger-solid); color: #fff; border-radius: 999px; font-size: 12px;
+    }
+
+    #adminRequestPanel {
+      display: none; position: fixed; right: 20px; top: 80px; width: 340px; max-height: 80vh;
+      overflow-y: auto; z-index: 1500;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow-md);
+    }
+    #adminRequestPanel .panel-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      font-weight: 700; font-size: 15px;
+    }
+    #adminRequestPanel .panel-head .count-badge {
+      background: var(--danger-solid); color: #fff; border-radius: 999px;
+      padding: 2px 8px; font-size: 12px; margin-left: 8px;
+    }
+    #adminRequestPanel .close-x { cursor: pointer; font-size: 22px; line-height: 1; color: var(--muted); }
+    #adminRequestPanel .close-x:hover { color: var(--text); }
+    .req-empty { padding: 24px; text-align: center; color: var(--muted); font-size: 13px; }
+    .req-card { padding: 16px 18px; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .req-card:last-child { border-bottom: none; }
+    .req-card .title { font-weight: 700; font-size: 14px; color: var(--text); }
+    .req-card .title span { color: var(--blue-fg); }
+    .req-card .meta { color: var(--muted); margin: 4px 0 8px; }
+    .req-card .reason {
+      background: var(--field); border-radius: 10px; padding: 10px 12px;
+      font-style: italic; color: var(--muted); margin-bottom: 12px;
+    }
+    .req-actions { display: flex; gap: 8px; }
+    .req-actions button {
+      flex: 1; padding: 8px; border: none; border-radius: 10px;
+      font: 600 13px 'Inter', sans-serif; cursor: pointer;
+    }
+    .req-actions .approve { background: var(--green-bg); color: var(--green-fg); }
+    .req-actions .reject  { background: var(--rose-bg);  color: var(--rose-fg); }
+    .req-actions button:hover { filter: brightness(0.95); }
+
+    /* Booking modal */
+    #bookingModal { display: none; }
+    #bookingModal .modal-box { max-width: 440px; }
+    #bookingModal textarea { margin-top: 6px; }
+    #bookRoomLabel { margin: 0 0 16px; }
+
+    /* ★ 响应式修改 */
+    @media (max-width: 1100px) {
+      .search-form { grid-template-columns: 1fr 1fr; gap: 16px; }
+    }
+    @media (max-width: 1000px) {
+      #resultContainer { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 700px) {
+      #resultContainer { grid-template-columns: 1fr; }
+      .search-form { grid-template-columns: 1fr; }
+      #adminRequestPanel { right: 10px; left: 10px; width: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div id="sidebar-mount"></div>
+    <main class="main-content">
+
+      <header>
+        <h1>Room Vacancy Search</h1>
+      </header>
+
+      <div class="panel">
+        <h2>Find Empty Rooms</h2>
+        <div class="search-form">
+          <div class="form-field">
+            <label for="searchDay">Day</label>
+            <select id="searchDay">
+              <option value="Mon">Monday</option>
+              <option value="Tue">Tuesday</option>
+              <option value="Wed">Wednesday</option>
+              <option value="Thu">Thursday</option>
+              <option value="Fri">Friday</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="searchSlot">Time Slot</label>
+            <select id="searchSlot"></select>
+          </div>
+
+          <div class="form-field">
+            <label for="roomFilter">Filter Rooms</label>
+            <input type="text" id="roomFilter" placeholder="Building, room type, equipment..." oninput="applyRoomFilter()" />
+          </div>
+
+          <!-- ★ 为了让按钮和上面的输入框底部对齐，用 form-field 包裹，并用透明 label 占位 -->
+          <div class="form-field">
+            <label style="visibility: hidden;">Search</label>
+            <button type="button" class="btn" onclick="searchRooms()">
+              <span class="material-symbols-outlined" style="font-size:18px;">search</span> Search
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="resultContainer">
+        <div class="result-msg">Select a time and search for available rooms.</div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- 管理员专属：浮动按钮 + 侧边请求窗口 -->
+  <div id="reqToggleBtn" onclick="toggleRequestPanel(true)">
+    <span class="material-symbols-outlined" style="font-size:20px;">pending_actions</span>
+    Requests <span class="count-badge" id="reqBadge">0</span>
+  </div>
+
+  <div id="adminRequestPanel">
+    <div class="panel-head">
+      <span>Room Requests <span class="count-badge" id="reqCount">0</span></span>
+      <span class="close-x" onclick="toggleRequestPanel(false)" title="Collapse">&times;</span>
+    </div>
+    <div id="adminReqList"></div>
+  </div>
+
+  <!-- 申请弹窗 -->
+  <div id="bookingModal" class="modal-backdrop" onclick="if(event.target===this) closeBookingModal()">
+    <div class="modal-box">
+      <h3>Request Room Booking</h3>
+      <p id="bookRoomLabel"></p>
+
+      <div class="form-field">
+        <label for="bookReason">Reason for booking</label>
+        <textarea id="bookReason" rows="3" placeholder="e.g., Makeup class, exam review session..." required></textarea>
+        <div class="field-msg" id="bookReasonMsg"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-soft" onclick="closeBookingModal()">Cancel</button>
+        <button type="button" class="btn" onclick="submitBooking()">Submit Request</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/core/api.js"></script>
+  <script src="/static/js/core/ui.js"></script>
+  <script src="/static/js/core/sidebar.js"></script>
+  <script>
+    let currentBookRoomId = null;
+    let currentBookDay = null;
+    let currentBookSlot = null;
+    let isAdmin = false;
+
+    async function initPage() {
+      const me = getUser();
+      isAdmin = me && me.roles.includes("admin");
+      if (isAdmin) {
+          toggleRequestPanel(false);
+          loadAdminRequests();
+      }
+
+      const slotRes = await apiFetch(API + "/time-slots/active");
+      if (slotRes.ok) {
+        const slots = await slotRes.json();
+        document.getElementById("searchSlot").innerHTML = slots.map(s => `<option value="${s}">${s}</option>`).join("");
+      }
+    }
+
+    function toggleRequestPanel(show) {
+      const panel = document.getElementById("adminRequestPanel");
+      const btn = document.getElementById("reqToggleBtn");
+      if (!panel || !btn) return;
+      if (show) {
+        panel.style.display = "block";
+        btn.style.display = "none";
+        loadAdminRequests();
+      } else {
+        panel.style.display = "none";
+        btn.style.display = "flex";
+      }
+    }
+
+    async function searchRooms() {
+      const day = document.getElementById("searchDay").value;
+      const time_slot = document.getElementById("searchSlot").value;
+      const container = document.getElementById("resultContainer");
+
+      container.innerHTML = `<div class="result-msg">Searching...</div>`;
+
+      const res = await apiFetch(API + "/rooms/vacancy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + getToken() },
+        body: JSON.stringify({ day, time_slot })
+      });
+
+      const rooms = await res.json();
+
+      if (!res.ok) { container.innerHTML = `<div class="result-msg error">Failed to search</div>`; return; }
+
+      if (rooms.length === 0) {
+        container.innerHTML = `<div class="result-msg">No vacant rooms at this time.</div>`;
+        return;
+      }
+
+      const user = getUser();
+      const isTeacher = user.roles.includes("teacher");
+
+      container.innerHTML = rooms.map(r => {
+        const searchStr = `${r.building} ${r.room_code} ${r.room_type} ${r.equipment || ''}`.toLowerCase();
+
+        return `
+        <div class="card room-card" data-search-text="${escapeHTML(searchStr)}">
+          <div>
+            <h3>
+              <span class="material-symbols-outlined" style="font-size:22px;">location_on</span>
+              ${escapeHTML(r.building)} - ${escapeHTML(r.room_code)}
+            </h3>
+            <div class="room-row"><span>Capacity</span><b>${r.capacity} seats</b></div>
+            <div class="room-row"><span>Type</span><span class="badge">${escapeHTML(r.room_type)}</span></div>
+            <div class="room-row"><span>Equipment</span><span class="truncate">${escapeHTML(r.equipment || 'None')}</span></div>
+          </div>
+          ${isTeacher ? `
+            <button type="button" class="btn btn-soft"
+                    onclick="openBookingModal(${r.id}, '${escapeHTML(r.building)} - ${escapeHTML(r.room_code)}', '${day}', '${time_slot}')">
+              <span class="material-symbols-outlined" style="font-size:18px;">add_circle</span> Request Room
+            </button>
+          ` : ''}
+        </div>
+        `;
+      }).join("");
+
+      applyRoomFilter();
+    }
+
+    function applyRoomFilter() {
+      const filterValue = document.getElementById("roomFilter").value.toLowerCase().trim();
+      const cards = document.querySelectorAll(".room-card");
+      let visibleCount = 0;
+
+      cards.forEach(card => {
+        const text = card.getAttribute("data-search-text") || "";
+        if (text.includes(filterValue)) {
+          card.style.display = "flex";
+          visibleCount++;
+        } else {
+          card.style.display = "none";
+        }
+      });
+
+      const container = document.getElementById("resultContainer");
+      let emptyMsg = document.getElementById("filterEmptyMsg");
+
+      if (visibleCount === 0 && cards.length > 0) {
+        if (!emptyMsg) {
+          emptyMsg = document.createElement("div");
+          emptyMsg.id = "filterEmptyMsg";
+          emptyMsg.className = "result-msg";
+          emptyMsg.textContent = "No rooms match your filter.";
+          container.appendChild(emptyMsg);
+        } else {
+          emptyMsg.style.display = "block";
+        }
+      } else {
+        if (emptyMsg) emptyMsg.style.display = "none";
+      }
+    }
+
+    async function loadAdminRequests() {
+        const res = await apiFetch(API + "/rooms/booking-requests", { headers: { "Authorization": "Bearer " + getToken() } });
+        if (!res.ok) return;
+        const reqs = await res.json();
+        const list = document.getElementById("adminReqList");
+
+        document.getElementById("reqCount").textContent = reqs.length;
+        const badge = document.getElementById("reqBadge");
+        badge.textContent = reqs.length;
+        badge.style.display = reqs.length > 0 ? "inline-flex" : "none";
+
+        if (reqs.length === 0) {
+            list.innerHTML = `<div class="req-empty">No pending room requests.</div>`;
+            return;
+        }
+
+        list.innerHTML = reqs.map(r => `
+            <div class="req-card">
+                <div class="title"><span>${escapeHTML(r.teacher_name)}</span> wants <b>${escapeHTML(r.room_name)}</b></div>
+                <div class="meta">${escapeHTML(r.day)}, ${escapeHTML(r.time_slot)}</div>
+                <div class="reason">"${escapeHTML(r.reason)}"</div>
+                <div class="req-actions">
+                    <button class="approve" onclick="handleBooking(${r.id}, 'approved')">Approve</button>
+                    <button class="reject" onclick="handleBooking(${r.id}, 'rejected')">Reject</button>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    async function handleBooking(id, status) {
+        const res = await apiFetch(API + `/rooms/booking-requests/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + getToken() },
+            body: JSON.stringify({ status })
+        });
+        if (res.ok) {
+            showNotice(`Request ${status}`, "success");
+            loadAdminRequests();
+            searchRooms();
+        }
+    }
+
+    function openBookingModal(id, name, day, slot) {
+      currentBookRoomId = id; currentBookDay = day; currentBookSlot = slot;
+      document.getElementById("bookRoomLabel").textContent = `For Room: ${name} (${day} ${slot})`;
+      document.getElementById("bookReason").value = "";
+      clearFieldError("bookReason");
+      document.getElementById("bookingModal").style.display = "flex";
+    }
+
+    function closeBookingModal() {
+        document.getElementById("bookingModal").style.display = "none";
+    }
+
+    async function submitBooking() {
+      if (!validateRequired(document.getElementById("bookingModal"))) return;
+      const reason = document.getElementById("bookReason").value.trim();
+
+      const res = await apiFetch(API + "/rooms/booking-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + getToken() },
+        body: JSON.stringify({ room_id: currentBookRoomId, day: currentBookDay, time_slot: currentBookSlot, reason })
+      });
+      if (res.ok) {
+          closeBookingModal();
+          showNotice("Request submitted! Waiting for admin approval.", "success");
+          searchRooms();
+      } else {
+          const err = await res.json();
+          showNotice(err.detail || "Failed to submit.", "error");
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", initPage);
+  </script>
+</body>
+</html>
