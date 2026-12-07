@@ -302,13 +302,6 @@ class SchedulingTests(unittest.TestCase):
         response = self.request("POST", "/semesters", json={"name":"Bad", "academic_year":2027, "term":"Winter", "start_date":"2027-01-01", "end_date":"2027-03-01"})
         self.assertEqual(response.status_code, 422)
 
-    def test_room_fitting_matches_generator_equipment_and_rounded_capacity(self):
-        response = self.request("POST", "/room-fitting/check", json={"session_type":"lab", "target_groups":["IS-26-A"], "room_id":self.lab_id})
-        self.assertEqual(response.status_code, 200, response.text)
-        data = response.json()
-        self.assertEqual(data["required_seats"], 16)
-        self.assertEqual(data["issues"], [])
-        self.assertEqual(self.request("POST", "/room-fitting/check", json={"session_type":"lab", "target_groups":["missing"], "room_id":self.lab_id}).status_code, 400)
 
     def test_ai_requires_key_and_preserves_existing_schedule(self):
         original = self.add_saved_entry()

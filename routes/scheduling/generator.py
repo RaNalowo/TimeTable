@@ -391,7 +391,10 @@ def generate(db, strategy="balanced", deadline=None):
                                 p += 35
                             p -= day_load[day] * 3.5
                         elif strategy == "later_starts":
-                            p += max(0, 2 - start_i) * 30
+                            # Prefer later time slots when building an AI candidate.
+                            # This affects only the later_starts strategy.
+                            latest_start = max(0, len(slots) - block_size)
+                            p += max(0, latest_start - start_i) * 8
 
                         if teacher.id in teacher_avail:
                             pref = teacher_avail[teacher.id].get(day, {}).get(block_slots[0], "neutral")

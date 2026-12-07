@@ -99,38 +99,6 @@
     </form>
   </div>
 
-  <!-- 忘记密码弹窗 -->
-<!-- 全新的 忘记密码弹窗 (两步式) -->
-<div id="forgetPwdModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
-    <div style="background:#fff; padding:24px; border-radius:12px; width:360px; max-width:90%;">
-        <h3 style="margin-top:0; margin-bottom:8px;" id="forgetTitle">Reset Password</h3>
-
-        <!-- 第一步：输入邮箱 -->
-        <div id="step1">
-            <p style="font-size:13px; color:#666; margin-bottom:16px;">Enter your email. A demo reset token will be generated.</p>
-            <input type="email" id="resetEmail" placeholder="yourname@sdu.edu.kz" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; margin-bottom:16px; box-sizing:border-box;" />
-            <div style="display:flex; gap:10px; justify-content:flex-end;">
-                <button onclick="closeForgetPwdModal()" style="padding:8px 16px; border:none; border-radius:6px; cursor:pointer; background:#f3f4f6;">Cancel</button>
-                <button onclick="requestResetToken()" style="padding:8px 16px; border:none; border-radius:6px; cursor:pointer; background:#2563eb; color:#fff;">Send Reset Link</button>
-            </div>
-        </div>
-
-        <!-- 第二步：输入 Token 和新密码 -->
-        <div id="step2" style="display:none;">
-            <p style="font-size:13px; color:#666; margin-bottom:16px;">Check the <b>server terminal</b> for your reset token, then enter it below.</p>
-            <input type="text" id="resetToken" placeholder="Paste your token here" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; margin-bottom:12px; box-sizing:border-box;" />
-            <input type="password" id="resetNewPwd" placeholder="New Password (min 6 chars)" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; margin-bottom:16px; box-sizing:border-box;" />
-
-            <div style="display:flex; gap:10px; justify-content:flex-end;">
-                <button onclick="closeForgetPwdModal()" style="padding:8px 16px; border:none; border-radius:6px; cursor:pointer; background:#f3f4f6;">Cancel</button>
-                <button onclick="submitResetPassword()" style="padding:8px 16px; border:none; border-radius:6px; cursor:pointer; background:#16a34a; color:#fff;">Confirm Reset</button>
-            </div>
-        </div>
-
-        <!-- 提示消息 -->
-        <div id="resetMsg" style="font-size:13px; font-weight:600; margin-top:16px; display:none;"></div>
-    </div>
-</div>
   <script src="/static/js/core/api.js"></script>
   <script src="/static/js/core/ui.js"></script>
   <script src="/static/js/core/login.js"></script>
