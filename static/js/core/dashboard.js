@@ -265,6 +265,14 @@ async function initDashboard() {
     }
   }
 
+    if (data.role === "admin") {
+      const adminSection = document.getElementById("adminResetSection");
+      if (adminSection) {
+          adminSection.classList.remove("hidden");
+          adminSection.classList.add("flex");
+      }
+  }
+
   // ★ 检查是否有房间预约的通知
   if (data.role === "teacher") {
       checkBookingNotifications();
@@ -325,5 +333,104 @@ async function dismissBookingNotification() {
         currentBookingNotifId = null;
     }
 }
+
+// ============================================================
+// ★ Change Password & Forget Password 逻辑
+// ============================================================
+function openChangePwdModal() {
+    document.getElementById("changePwdModal").classList.remove("hidden");
+    document.getElementById("changePwdModal").classList.add("flex");
+    document.getElementById("oldPwd").value = "";
+    document.getElementById("newPwd").value = "";
+    document.getElementById("confirmPwd").value = "";
+    document.getElementById("pwdMsg").classList.add("hidden");
+}
+
+function closeChangePwdModal() {
+    document.getElementById("changePwdModal").classList.add("hidden");
+    document.getElementById("changePwdModal").classList.remove("flex");
+}
+
+async function submitChangePassword() {
+    const oldPwd = document.getElementById("oldPwd").value;
+    const newPwd = document.getElementById("newPwd").value;
+    const confirmPwd = document.getElementById("confirmPwd").value;
+    const msgEl = document.getElementById("pwdMsg");
+
+    msgEl.classList.remove("hidden", "text-red-600", "text-green-600");
+
+    if (!oldPwd || !newPwd || !confirmPwd) {
+        msgEl.textContent = "Please fill in all fields.";
+        msgEl.classList.add("text-red-600");
+        return;
+    }
+    if (newPwd !== confirmPwd) {
+        msgEl.textContent = "New passwords do not match.";
+        msgEl.classList.add("text-red-600");
+        return;
+    }
+    if (newPwd.length < 6) {
+        msgEl.textContent = "Password must be at least 6 characters.";
+        msgEl.classList.add("text-red-600");
+        return;
+    }
+
+    const res = await apiFetch(API + "/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + getToken() },
+        body: JSON.stringify({ old_password: oldPwd, new_password: newPwd })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+        msgEl.textContent = data.detail || "Failed to change password.";
+        msgEl.classList.add("text-red-600");
+        return;
+    }
+
+    msgEl.textContent = "Password changed successfully!";
+    msgEl.classList.add("text-green-600");
+    setTimeout(closeChangePwdModal, 1500);
+}
+
+// ============================================================
+// ★ Admin 重置其他用户密码
+// ============================================================
+async function submitAdminResetUser() {
+    const email = document.getElementById("targetUserEmail").value.trim();
+    const msgEl = document.getElementById("adminResetMsg");
+
+    msgEl.classList.add("hidden");
+    msgEl.classList.remove("text-red-600", "text-green-600");
+
+    if (!email) {
+        msgEl.textContent = "Please enter the user's email.";
+        msgEl.classList.add("text-red-600");
+        msgEl.classList.remove("hidden");
+        return;
+    }
+
+    const res = await apiFetch(API + "/auth/admin/reset-user-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + getToken() },
+        body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+        msgEl.textContent = data.detail || "Failed to reset password.";
+        msgEl.classList.add("text-red-600");
+        msgEl.classList.remove("hidden");
+        return;
+    }
+
+    // 成功，显示默认密码
+    msgEl.innerHTML = `✅ Password reset for <b>${escapeHTML(data.target_email)}</b>.<br>Default password: <b class="font-mono text-sm bg-orange-100 px-2 py-0.5 rounded">${escapeHTML(data.default_password)}</b><br>Please inform the user to log in and change it immediately.`;
+    msgEl.classList.add("text-green-700");
+    msgEl.classList.remove("hidden");
+
+    document.getElementById("targetUserEmail").value = "";
+}
+
 
 document.addEventListener("DOMContentLoaded", initDashboard);

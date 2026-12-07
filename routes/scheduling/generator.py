@@ -232,6 +232,12 @@ def generate(db, strategy="balanced", deadline=None):
 
     room_slots = {r.id: set() for r in rooms}
     teacher_slots = {t.id: set() for t in teachers}
+
+    # Resource workload counters used by the balancing score.
+    # Counts are in teaching periods (each entry represents one period).
+    room_hours = {r.id: 0 for r in rooms}
+    room_daily = {r.id: {d: 0 for d in DAYS} for r in rooms}
+
     mandatory_slots = {}
     elective_slots = {}
     teacher_hours = {t.id: 0 for t in teachers}
@@ -328,6 +334,29 @@ def generate(db, strategy="balanced", deadline=None):
 
                         p = 0.0
                         p += day_load[day] * 4
+
+                        # Resource balancing:
+                        # Prefer the least-loaded eligible room and qualified teacher.
+                        # Utilization ratios make resources with different limits comparable.
+                        room_week_capacity = max(len(DAYS) * len(slots), 1)
+                        projected_room_load = room_hours[room.id] + block_size
+                        room_utilization = projected_room_load / room_week_capacity
+                        p += room_utilization * 30
+
+                        teacher_week_capacity = max(teacher.max_weekly_hours or 1, 1)
+                        projected_teacher_load = teacher_hours[teacher.id] + block_size
+                        teacher_utilization = projected_teacher_load / teacher_week_capacity
+                        p += teacher_utilization * 30
+
+                        # Avoid concentrating a resource's classes on one day.
+                        room_day_capacity = max(len(slots), 1)
+                        projected_room_day = room_daily[room.id][day] + block_size
+                        p += (projected_room_day / room_day_capacity) * 10
+
+                        teacher_day_capacity = max(teacher.max_daily_hours or 1, 1)
+                        projected_teacher_day = teacher_daily[teacher.id][day] + block_size
+                        p += (projected_teacher_day / teacher_day_capacity) * 10
+
                         n = len(slots)
                         mid = (n - 1) / 2
                         center_slot_i = start_i + (block_size - 1) / 2.0
@@ -372,14 +401,6 @@ def generate(db, strategy="balanced", deadline=None):
                         if p < best_penalty:
                             best_penalty = p
                             best = (day, block_slots, room, teacher)
-                            if p <= -1:
-                                break
-                    if best and best_penalty <= -1:
-                        break
-                if best and best_penalty <= -1:
-                    break
-            if best and best_penalty <= -1:
-                break
 
         if not best:
             failed.append(session)
@@ -396,6 +417,9 @@ def generate(db, strategy="balanced", deadline=None):
 
             occupied = elective_slots if is_elective else mandatory_slots
             occupied.setdefault(current_group, set()).add((day, s))
+
+        room_hours[room.id] += block_size
+        room_daily[room.id][day] += block_size
 
         teacher_hours[teacher.id] += block_size
         teacher_daily[teacher.id][day] += block_size

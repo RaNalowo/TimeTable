@@ -2,7 +2,6 @@ from datetime import datetime
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from collections import defaultdict
-
 from db.database import get_db
 from db.models import User, ScheduleEntry, Room, Course, StudentGroup, Teacher, TimeSlot
 from routes.core.auth import get_current_user, require_role
@@ -74,59 +73,290 @@ def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db
             "constraint_score": score_schedule(db, saved_entries(all_entries))["score"]
         }
 
-    # ================= 👨‍🏫 老师视角 =================
+
+    # ================= 👨‍🏫 Teacher Dashboard =================
+
     elif "teacher" in roles:
-        teacher = db.query(Teacher).filter((Teacher.user_id == user.id) | (Teacher.email == user.email)).first()
-        my_entries = [e for e in all_entries if teacher and e.teacher_id == teacher.id] if teacher else []
-        today_entries = [e for e in my_entries if e.day == today]
+
+        # 1. Find the teacher account
+
+        teacher = db.query(Teacher).filter(
+
+            (Teacher.user_id == user.id) |
+
+            (Teacher.email == user.email)
+
+        ).first()
+
+        # 2. Get only this teacher's schedule entries
+
+        my_entries = [
+
+            e for e in all_entries
+
+            if teacher is not None
+
+               and e.teacher_id == teacher.id
+
+        ]
+
+        # 3. Filter today's classes
+
+        today_entries = [
+
+            e for e in my_entries
+
+            if e.day == today
+
+        ]
+
+        # 4. Sort today's classes by time slot
 
         today_sorted = sorted(
+
             today_entries,
-            key=lambda e: slots.index(_slot_label(e)) if _slot_label(e) in slots else 99
+
+            key=lambda e: (
+
+                slots.index(_slot_label(e))
+
+                if _slot_label(e) in slots
+
+                else 999
+
+            )
+
         )
 
-        base["role"] = "teacher"
-        base["teacher"] = {
-            "weekly_hours": len(my_entries),
-            "today_classes": len(today_entries),
-            "next_class": {
-                "course": _course_code(today_sorted[0]) if today_sorted else "-",
-                "room": _room_code(today_sorted[0]) if today_sorted else "-",
-                "time": _slot_label(today_sorted[0]) if today_sorted else "-",
-            },
-            "weekly_schedule": [
-                {"day": e.day, "time": _slot_label(e), "course": _course_code(e), "room": _room_code(e),
-                 "group": _group_code(e)}
-                for e in my_entries
+        # 5. Find the next upcoming or currently ongoing class
+
+        now_str = datetime.now().strftime("%H:%M")
+
+        next_class_entry = None
+
+        for e in today_sorted:
+
+            label = _slot_label(e)
+
+            if not label or "-" not in label:
+                continue
+
+            start_time, end_time = [
+
+                t.strip() for t in label.split("-", 1)
+
             ]
+
+            # Include a class that is currently in progress
+
+            if start_time <= now_str < end_time:
+                next_class_entry = e
+
+                break
+
+            # Otherwise, find the next upcoming class
+
+            if start_time > now_str:
+                next_class_entry = e
+
+                break
+
+        # 6. Build teacher dashboard response
+
+        base["role"] = "teacher"
+
+        base["teacher"] = {
+
+            "weekly_hours": len(my_entries),
+
+            "today_classes": len(today_entries),
+
+            "next_class": {
+
+                "course": (
+
+                    _course_code(next_class_entry)
+
+                    if next_class_entry else "-"
+
+                ),
+
+                "room": (
+
+                    _room_code(next_class_entry)
+
+                    if next_class_entry else "-"
+
+                ),
+
+                "time": (
+
+                    _slot_label(next_class_entry)
+
+                    if next_class_entry else "No more classes"
+
+                ),
+
+            },
+
+            "weekly_schedule": [
+
+                {
+
+                    "day": e.day,
+
+                    "time": _slot_label(e),
+
+                    "course": _course_code(e),
+
+                    "room": _room_code(e),
+
+                    "group": _group_code(e),
+
+                }
+
+                for e in my_entries
+
+            ]
+
         }
 
     # ================= 👨‍🎓 学生视角 =================
-    else:
-        my_entries = [e for e in all_entries if user.group_id and e.group_id == user.group_id]
-        today_entries = [e for e in my_entries if e.day == today]
 
-        today_sorted = sorted(
-            today_entries,
-            key=lambda e: slots.index(_slot_label(e)) if _slot_label(e) in slots else 99
+    else:
+
+        # 1. Get all entries belonging to the student's group
+
+        my_entries = [
+
+            e for e in all_entries
+
+            if user.group_id is not None and e.group_id == user.group_id
+
+        ]
+
+        # 2. Filter subgroup-specific sessions
+
+        # Common sessions are visible to all students.
+
+        # Subgroup sessions are visible only to the matching subgroup.
+
+        student_sub_group = (
+
+            str(user.sub_group).strip()
+
+            if user.sub_group is not None
+
+            else None
+
         )
 
+        my_entries = [
+
+            e for e in my_entries
+
+            if (
+
+                    e.sub_group is None
+
+                    or (
+
+                            student_sub_group is not None
+
+                            and str(e.sub_group).strip() == student_sub_group
+
+                    )
+
+            )
+
+        ]
+
+        # 3. Filter today's classes
+
+        today_entries = [
+
+            e for e in my_entries
+
+            if e.day == today
+
+        ]
+
+        # 4. Sort today's classes by time
+
+        today_sorted = sorted(
+
+            today_entries,
+
+            key=lambda e: (
+
+                slots.index(_slot_label(e))
+
+                if _slot_label(e) in slots
+
+                else 99
+
+            )
+
+        )
+
+        # 5. Find the next upcoming class
+
+        now_str = datetime.now().strftime("%H:%M")
+
+        next_class_entry = None
+
+        for e in today_sorted:
+
+            label = _slot_label(e)
+
+            if label:
+
+                start_time = label.split("-")[0].strip()
+
+                if start_time > now_str:
+                    next_class_entry = e
+
+                    break
+
+        # 6. Build student dashboard response
+
         base["role"] = "student"
+
         base["student"] = {
+
             "today_classes": len(today_entries),
+
             "next_class": {
-                "course": _course_code(today_sorted[0]) if today_sorted else "-",
-                "room": _room_code(today_sorted[0]) if today_sorted else "-",
-                "time": _slot_label(today_sorted[0]) if today_sorted else "-",
+
+                "course": _course_code(next_class_entry) if next_class_entry else "-",
+
+                "room": _room_code(next_class_entry) if next_class_entry else "-",
+
+                "time": _slot_label(next_class_entry) if next_class_entry else "No more classes",
+
             },
+
             "today_schedule": [
-                {"time": _slot_label(e), "course": _course_code(e), "room": _room_code(e), "teacher": _teacher_name(e)}
+
+                {
+
+                    "time": _slot_label(e),
+
+                    "course": _course_code(e),
+
+                    "room": _room_code(e),
+
+                    "teacher": _teacher_name(e)
+
+                }
+
                 for e in today_sorted
+
             ]
+
         }
 
     return base
-
 
 # ============================================================
 # ★ US28: Teacher Workload Report

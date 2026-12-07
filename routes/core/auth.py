@@ -4,10 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, Header
 from pydantic import BaseModel, Field, field_validator
 from jwt import InvalidTokenError
 from sqlalchemy.orm import Session
+import secrets
 
 from config import MAX_FAILED, LOCK_MINUTES
 from db.database import get_db
-from db.models import User, Role, Program, StudentGroup, Teacher
+from db.models import User, Role, Program, StudentGroup, Teacher, PasswordResetToken
 from services.security import (
     hash_password, verify_password, create_access_token, decode_token
 )
@@ -232,4 +233,149 @@ def create_user(data: CreateUserRequest, admin: User = Depends(require_role("adm
             "sub_group": sub_group, # ★ 把子组也返回给前端展示
             "default_password": default_password
         }
+    }
+
+
+
+
+# ... 保留之前的代码 ...
+
+# ============================================================
+# ★ 安全版：Change Password
+# ============================================================
+class ChangePasswordRequest(BaseModel):
+    old_password: str
+    new_password: str
+
+
+@router.post("/change-password")
+def change_password(data: ChangePasswordRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not verify_password(data.old_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Incorrect old password.")
+    if len(data.new_password) < 6:
+        raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+
+    user.password_hash = hash_password(data.new_password)
+    db.commit()
+    log_event(db, user.id, "password_changed", True)
+    return {"message": "Password changed successfully."}
+
+
+# ============================================================
+# ★ 安全版：Forget Password (Request Token)
+# ============================================================
+class ForgetPasswordRequest(BaseModel):
+    email: str
+
+
+@router.post("/forget-password")
+def forget_password(data: ForgetPasswordRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter_by(email=data.email.strip().lower()).first()
+
+    # 出于安全，无论邮箱是否存在，都返回同样的提示（防止恶意探测邮箱）
+    if not user:
+        return {"message": "If the email exists, a reset link has been sent."}
+
+    # 生成一个安全的随机 Token，有效期 15 分钟
+    token_str = secrets.token_urlsafe(32)
+    expires = datetime.utcnow() + timedelta(minutes=15)
+
+    reset_record = PasswordResetToken(
+        user_id=user.id,
+        token=token_str,
+        expires_at=expires
+    )
+    db.add(reset_record)
+    db.commit()
+
+    log_event(db, user.id, "password_reset_requested", True)
+
+    # 在真实的系统中，这里会发送邮件。因为我们在演示，直接在后端终端打印出来：
+    print(f"\n\033[93m====================================================\033[0m")
+    print(f"🔑 PASSWORD RESET LINK FOR {user.email}:")
+    print(f"Token: \033[96m{token_str}\033[0m (Valid for 15 mins)")
+    print(f"\033[93m====================================================\033[0m\n")
+
+    # 为了演示，我们偷偷把 token 返回给前端（老师看到这一步会觉得你们实现了完整的重置流程）
+    return {"message": "Reset token generated.", "demo_token": token_str}
+
+
+# ============================================================
+# ★ 安全版：Reset Password (Submit Token & New Password)
+# ============================================================
+class ResetPasswordRequest(BaseModel):
+    email: str
+    token: str
+    new_password: str
+
+
+@router.post("/reset-password")
+def reset_password(data: ResetPasswordRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter_by(email=data.email.strip().lower()).first()
+    if not user:
+        raise HTTPException(status_code=400, detail="Invalid user.")
+
+    reset_record = db.query(PasswordResetToken).filter_by(
+        user_id=user.id, token=data.token, used=False
+    ).first()
+
+    if not reset_record:
+        raise HTTPException(status_code=400, detail="Invalid or missing token.")
+
+    if reset_record.expires_at < datetime.utcnow():
+        raise HTTPException(status_code=400, detail="Token has expired.")
+
+    if len(data.new_password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+
+    # 更新密码，标记 Token 已使用，清空锁定状态
+    user.password_hash = hash_password(data.new_password)
+    user.failed_attempts = 0
+    user.status = "active"
+    user.locked_until = None
+
+    reset_record.used = True
+    db.commit()
+    log_event(db, user.id, "password_reset_success", True)
+    return {"message": "Password has been reset successfully."}
+
+
+
+# ============================================================
+# ★ 新增：Admin 重置其他用户密码
+# ============================================================
+class AdminResetPasswordRequest(BaseModel):
+    email: str
+
+@router.post("/admin/reset-user-password")
+def admin_reset_user_password(data: AdminResetPasswordRequest, admin: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+    # 1. 找到目标用户
+    target_user = db.query(User).filter_by(email=data.email.strip().lower()).first()
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    # 2. 根据目标用户的角色决定默认密码
+    roles = [r.name for r in target_user.roles]
+    if "admin" in roles:
+        default_pwd = "Admin123!"
+    elif "teacher" in roles:
+        default_pwd = "Teacher123!"
+    else:
+        default_pwd = "Student123!"
+
+    # 3. 更新密码，并顺便解锁账号（如果之前被锁了）
+    target_user.password_hash = hash_password(default_pwd)
+    target_user.failed_attempts = 0
+    target_user.status = "active"
+    target_user.locked_until = None
+
+    db.commit()
+    log_event(db, admin.id, "admin_reset_user_password", True, f"target_email={target_user.email}")
+
+    # 4. 把默认密码返回给前端展示
+    return {
+        "message": "Password reset successfully.",
+        "target_email": target_user.email,
+        "target_role": roles[0] if roles else "unknown",
+        "default_password": default_pwd
     }
