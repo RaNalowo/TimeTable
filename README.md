@@ -1,110 +1,251 @@
-# University Timetable — Sprint 3
+# 🗓️ UniSchedule AI: Intelligent University Timetable System
 
-Python/FastAPI, SQLAlchemy and SQLite, with HTML/CSS/JavaScript pages.
+<div align="center">
+  <img src="https://img.shields.io/badge/Python-3.11+-blue.svg" alt="Python">
+  <img src="https://img.shields.io/badge/FastAPI-0.100+-green.svg" alt="FastAPI">
+  <img src="https://img.shields.io/badge/SQLite-3.x-lightgrey.svg" alt="SQLite">
+  <img src="https://img.shields.io/badge/JavaScript-ES6-yellow.svg" alt="JavaScript">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-3.0+-blueviolet.svg" alt="Tailwind">
+  <img src="https://img.shields.io/badge/OpenAI-API-orange.svg" alt="OpenAI">
+</div>
 
-## Run the local presentation demo
+## 📖 Project Overview
 
-From this project folder:
+**UniSchedule AI** is a comprehensive, enterprise-grade web application designed to automate, optimize, and distribute university course schedules. Traditional manual scheduling is highly time-consuming and prone to human errors (e.g., double-booking teachers, room capacity overflows).
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python run_demo.py
-```
+This system solves these issues by combining a **Greedy Heuristic Algorithm** with **Large Language Models (LLMs)** to generate conflict-free drafts, process manual adjustments via an interactive drag-and-drop grid, and provide deep analytics for resource management. 
 
-If the environment already exists, start at `source .venv/bin/activate`.
-Open http://127.0.0.1:8000 and log in with the local sample account:
-`admin@sdu.edu.kz` / `Admin123!`. Stop the server with Control+C.
-If port 8000 is occupied, use `python run_demo.py --port 8001`.
+It features a highly modular **Domain-Driven Design (DDD)** architecture, strictly separating core logic, master data, rules, and scheduling workflows.
 
-The demo uses **database.sprint3.db**, initialized from the current seed/CSV data
-on first run. It never migrates, clears or overwrites the older `database.db`.
-Choose database.sprint3.db in your SQLite viewer when presenting this demo.
-Do not commit real database files or use the sample credentials for deployment.
+---
 
-`python run_demo.py --prepare-only` creates the demo database without starting
-the server. The runner intentionally does not enable auto-reload: restart after
-editing Python files. Sessions expire after 24 hours; with no SECRET_KEY
-environment variable configured, restarting the server requires signing in again.
+## 🏗️ System Architecture
 
-For an independently configured database, set `DATABASE_URL` before running
-`python init_db.py` and `python -m uvicorn app:app --reload`. `create_all` creates
-missing tables; it does **not** migrate columns in existing tables. Do not run
-the latest application against an older schema expecting it to migrate itself.
+The project follows a modern **3-Tier Architecture**:
+1.  **Presentation Layer (Frontend):** Built with Vanilla JavaScript, HTML5, and Tailwind CSS. Handles DOM manipulation, HTML5 Drag-and-Drop interactions, responsive layout toggling (mobile-friendly), and state management (Dark/Light themes).
+2.  **Application Layer (Backend - FastAPI):** Contains all core business logic divided into distinct domains (Core, Master Data, Rules, Scheduling).
+3.  **Data Layer (Database):** SQLite managed via SQLAlchemy ORM, connecting entities like Users, Teachers, Rooms, Courses, and ScheduleEntries.
 
-## Sprint 3 walkthrough (US12–US16)
+---
 
-1. Prepare Data → Run Validation. Review errors and warnings.
-2. AI Generator → choose AI-assisted (requires API key) or Algorithm only → Generate Draft. Review coverage, failures, execution log, score and generation method.
-3. Explain automatic room assignment using the generated course/type/room/group rows.
-4. Schedule Grid → Re-scan Conflicts. Review Active Conflicts.
-5. Return to Optimization Score to explain the weighted preference penalties.
+## 📂 Detailed Project Structure
 
-Coverage is the percentage of required sessions that were placed. The score is
-a **soft-preference score**, not a combined proof of coverage and hard-constraint
-satisfaction. The conflict report is separate. Generation runs preflight checks
-and scans the candidate before committing it. Failed validation, an entirely
-failed generation, or a failed database write preserves the previous timetable.
-A partial generation can replace the active semester's draft: inspect its coverage.
-Other semesters' schedules are retained.
+```text
+TimeTable/
+├── .venv/                      # Python virtual environment directory
+├── db/                         # Database connection and ORM models
+│   ├── __init__.py
+│   ├── database.py             # SQLAlchemy engine and session configuration
+│   └── models.py               # Core data models (User, Course, ScheduleEntry, etc.)
+├── routes/                     # API Route Controllers
+│   ├── core/                   # Core functionality routes
+│   │   ├── __init__.py
+│   │   ├── audit.py            # Audit log endpoints
+│   │   ├── auth.py             # Authentication, JWT, and password management
+│   │   └── dashboard.py        # Role-based dashboard data and analytics endpoints
+│   ├── master_data/            # Master data management routes
+│   │   ├── __init__.py
+│   │   ├── courses.py          # Course curriculum CRUD
+│   │   ├── programs.py         # Academic programs CRUD
+│   │   ├── rooms.py            # Room management & vacancy search
+│   │   ├── semesters.py        # Semester management
+│   │   ├── student_groups.py   # Student cohorts & sub-groups CRUD
+│   │   ├── teachers.py         # Faculty profiles & qualifications CRUD
+│   │   └── time_slots.py       # Teaching time slots CRUD
+│   ├── rules/                  # Scheduling rules & constraints routes
+│   │   ├── __init__.py
+│   │   ├── availability.py     # Teacher availability matrix endpoints
+│   │   ├── hard_constraints.py # Hard constraints (overlaps, lunch breaks)
+│   │   └── soft_constraints.py # Soft constraints (gaps, early mornings)
+│   ├── scheduling/             # Core scheduling engine routes
+│   │   ├── __init__.py
+│   │   ├── conflicts.py        # Grid rendering, conflict scanning, drag-drop, publish
+│   │   ├── generator.py        # AI/heuristic timetable generation logic
+│   │   ├── room_fitting.py     # Smart room assignment logic
+│   │   └── validation.py       # Pre-flight data validation checks
+│   ├── __init__.py
+│   ├── pages.py                # HTML page routing (maps URLs to templates)
+│   └── registry.py             # Central router registration
+├── services/                   # Core Business Logic Layer
+│   ├── __init__.py
+│   ├── ai_scheduler.py         # LLM integration (OpenAI) for candidate selection
+│   ├── audit.py                # Background event logging service
+│   ├── qualifications.py       # Teacher-course matching logic
+│   ├── scheduling_data.py      # Availability & lunch break data parsing
+│   ├── scoring.py              # Soft constraint optimization scoring engine
+│   ├── security.py             # Password hashing (bcrypt) & JWT generation
+│   ├── semester_logic.py       # Active semester calculation
+│   └── time_slots.py           # Time slot formatting and sorting
+├── static/                     # Static frontend assets
+│   ├── css/
+│   │   └── base.css            # Global styles & Dark Mode overrides
+│   └── js/
+│       ├── core/               # Core JS Modules
+│       │   ├── api.js          # Fetch wrapper with JWT injection
+│       │   ├── dashboard.js    # Dashboard rendering & notifications
+│       │   ├── login.js        # Login form validation & logic
+│       │   ├── sidebar.js      # Dynamic sidebar rendering & theme toggle
+│       │   └── ui.js           # Shared UI helpers (modals, notices)
+│       ├── master_data/        # Master Data JS Modules
+│       │   ├── courses.js
+│       │   ├── programs.js
+│       │   ├── rooms.js
+│       │   ├── semesters.js
+│       │   ├── student_groups.js
+│       │   ├── teachers.js
+│       │   └── time_slots.js
+│       ├── rules/              # Rules JS Modules
+│       │   ├── availability.js
+│       │   ├── hard_constraints.js
+│       │   └── soft_constraints.js
+│       └── scheduling/         # Scheduling JS Modules
+│           ├── generator.js
+│           ├── room_fitting.js
+│           ├── schedule.js     # Interactive grid, drag-drop, PDF export
+│           └── validation.js
+├── templates/                  # HTML Templates
+│   ├── core/                   # Core HTML Pages
+│   │   ├── audit.html
+│   │   ├── dashboard.html
+│   │   ├── login.html
+│   │   ├── room_utilization.html
+│   │   ├── student_gaps.html
+│   │   └── teacher_workload.html
+│   ├── master_data/            # Master Data HTML Pages
+│   │   ├── courses.html
+│   │   ├── programs.html
+│   │   ├── rooms.html
+│   │   ├── semesters.html
+│   │   ├── student_groups.html
+│   │   ├── teachers.html
+│   │   ├── time_slots.html
+│   │   └── vacancy.html
+│   ├── rules/                  # Rules HTML Pages
+│   │   ├── availability.html
+│   │   ├── hard_constraints.html
+│   │   └── soft_constraints.html
+│   └── scheduling/             # Scheduling HTML Pages
+│       ├── generator.html
+│       ├── room_fitting.html
+│       ├── schedule.html
+│       └── validation.html
+├── tests/                      # Automated Test Suites
+│   ├── frontend.test.cjs
+│   ├── test_assets.py
+│   ├── test_js_wiring.py
+│   ├── test_pages.py
+│   ├── test_scheduling.py
+│   └── test_sprint5.py
+├── .env                        # Environment variables (local only)
+├── .env.example                # Environment variables template
+├── .gitignore                  # Git ignore configuration
+├── AI_SETUP.md                 # AI configuration instructions
+├── app.py                      # FastAPI application entry point
+├── config.py                   # Global configs (DB, paths, keys)
+├── courses_cs.csv              # Seed data: Computer Science courses
+├── courses_is.csv              # Seed data: Information Systems courses
+├── database.db                 # SQLite database file
+├── init_db.py                  # Database initialization & CSV seeder
+├── README.md                   # Project documentation
+├── requirements.txt            # Production dependencies
+├── requirements-dev.txt        # Development/Test dependencies
+├── rooms.csv                   # Seed data: Campus rooms
+├── student_groups.csv          # Seed data: Student cohorts
+├── teachers.csv                # Seed data: Faculty profiles
+└── users.csv                   # Seed data: User accounts
 
-The construction engine is a greedy rule-based heuristic. AI-assisted mode calls
-a pretrained OpenAI model to select a validated candidate using administrator
-preferences. It is not a model trained by this team or an exact optimizer.
-See [AI setup instructions](AI_SETUP.md) to configure the server key and verify
-a real API call. Algorithm only explicitly records that no model was used. Elective-to-elective student overlaps are explicitly allowed by the
-current business rule; teacher and room overlaps are still prohibited. Confirm
-this rule with the team before treating the draft as ready for publication.
 
-The CSV sample has no submitted availability matrices. Prepare Data reports this
-as a warning: unspecified availability is treated as neutral. Do not claim that
-the sample schedule incorporates preferences that no teacher has submitted.
+✨ Core Features Deep Dive
+👑 Administrator (Admin)
+Smart Generation: Generates timetables respecting Hard Constraints (no double-booking, lunch breaks) and Soft Preferences (avoid early mornings, compact days). Supports "Block Scheduling" (moving multi-hour classes as a single entity).
 
-## Review fixes
+Interactive Grid Review: A dynamic weekly/daily grid. Admins can drag and drop class cards. Any manual edit invalidates the publication state, forcing a re-scan.
 
-- Atomic schedule replacement and rollback on failure; no deletion before generation.
-- Subgroup booking checks preserve independent subgroup availability and account
-  for all configured subgroups; subgroup seat counts round up.
-- Active time slots come from the database without silently invented fallback slots.
-  Overlapping active periods are rejected, and scans compare actual intervals.
-- Capacity, room type, equipment and teacher qualifications are errors. Scans also
-  check daily load, missing references, inactive periods, and lunch breaks.
-- Generation, dashboard and score preview use one scoring implementation.
-- Invalid availability shapes, malformed stored configuration, invalid semester
-  terms, missing references, long passwords and malformed tokens have controlled
-  responses. Foreign keys prevent deleting resources still used by a timetable.
-- Database conflicts/unavailability return JSON errors; browser requests display
-  network/server errors and redirect expired sessions to login.
-- The JWT secret is read from the environment, with a random per-process fallback,
-  replacing the published constant. Personal dashboard class lists are scoped to
-  the user's teacher profile or student group.
-- The old destructive CSV importer is replaced by the current idempotent seed
-  workflow. It inserts missing records; it does not refresh existing CSV records.
+Conflict Prevention: Publishing is strictly blocked if any fatal conflicts exist.
 
-## Regression checks
+Approval Workflows: Manage room booking requests from teachers and schedule change requests.
 
-```bash
-python -m pip install -r requirements-dev.txt
-python -m unittest discover -s tests -v
-node --check static/app.js
-node --test tests/frontend.test.cjs
-git diff --check
-```
+Analytics & Insights: Dedicated dashboards for Teacher Workload, Classroom Utilization, and Student Schedule Gap Analysis.
 
-Tests use temporary databases. They cover the Sprint 3 success path, validation,
-authentication and role errors, conflict types, subgroup scheduling, consistent
-scores, foreign-key protection, and preservation of a previous schedule after
-generation and write failures. Node is only needed for the JavaScript checks.
-The frontend checks also cover offline/non-JSON errors, expired sessions, text
-escaping and the availability initializer accidentally running on the schedule page.
+Audit Log: Traceable, immutable logs tracking all critical administrative actions.
 
-This is a focused functional review of the local Sprint 3 demo. Later-sprint
-publishing, export and personal timetable features are outside these checks.
+👨‍🏫 Teacher
+Availability Matrix: Submit preferred, neutral, and blocked timeslots. The AI algorithm strictly respects "blocked" periods.
 
-AI regression tests cover missing keys, mocked selection/provenance, provider errors,
-invalid/refused responses, coverage guards and input edits during generation.
-They do not verify live model access or billing; that requires a configured key.
+Room Booking Workflow: Search for vacant classrooms, submit a booking request, and receive real-time notifications.
 
-Teacher qualifications accept the current course-code format and the legacy
-course-name format, so existing demo databases remain usable after an update.
+Personal Timetable: View a tailored weekly/daily schedule.
+
+👨‍🎓 Student
+Sub-Group Isolation: Large cohorts split into sub-groups (e.g., IS-23-AI-1, IS-23-AI-2) for labs. The backend filters the grid so students only see full-group Lectures and their specific Lab/Practice groups. No overlapping confusion!
+
+Responsive Mobile UI: The grid seamlessly transforms into a horizontally scrollable view on mobile devices.
+
+PDF Export: One-click download of a personalized, print-friendly timetable.
+
+🚀 Getting Started & Installation
+1. Prerequisites
+Python 3.11 or higher
+
+(Optional) OpenAI API Key for AI-assisted mode
+
+2. Installation Steps
+bash
+# 1. Clone the repository
+git clone https://github.com/your-username/TimeTable.git
+cd TimeTable
+
+# 2. Create and activate a virtual environment
+python -m venv venv
+# Windows:
+venv\Scripts\activate
+# macOS/Linux:
+source venv/bin/activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+3. Environment Variables
+Create a .env file in the root directory and configure it based on .env.example:
+
+env
+# Application Config
+JWT_SECRET=your_super_secret_key_here
+
+# Database (Defaults to SQLite)
+DATABASE_URL=sqlite:///./database.db
+
+# AI Integration (Optional)
+OPENAI_API_KEY=sk-proj-xxxx...
+OPENAI_MODEL=gpt-4o-mini
+4. Database Setup & Seeding
+Run the initialization script to create SQLite tables and import seed data from the CSV files:
+
+bash
+python init_db.py
+5. Run the Application
+bash
+uvicorn app:app --reload
+Access the application at: http://127.0.0.1:8000
+
+🧪 Demo Accounts
+Role	Email / ID	Default Password
+Admin	admin@sdu.edu.kz	Admin123!
+Teacher	k.mamay@sdu.edu.kz	Teacher123!
+Student	230103221@sdu.edu.kz	Student123!
+🧠 Technical Highlights & Algorithms
+Block Scheduling Logic: If a course requires 2 consecutive hours, the generator searches for adjacent time slots, locks the same room, and assigns the same teacher.
+
+Sub-Group Validation: When querying the grid, the backend parses user.sub_group and validates it against ScheduleEntry.sub_group and session_type.
+
+Cascade Cleanup: When regenerating a timetable, the system automatically purges old ChangeRequests to prevent foreign key constraint failures.
+
+LLM-Assisted Selection: The system generates up to 3 candidate timetables. If enabled, an OpenAI model evaluates the metrics and selects the optimal one based on admin preferences.
+
+👥 Team Contributions (Practice Group 10-p)
+Rana Omarkhan - Project Manager & Backend Developer
+
+Yerkezhan Chakenova - ML Engineer & Data Analyst
+
+Nursanat Mussa - Backend Developer & QA
+
+Aru Shaken - UI/UX Designer & Frontend Developer
