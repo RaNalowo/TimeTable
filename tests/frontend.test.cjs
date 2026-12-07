@@ -15,6 +15,8 @@ function setup(fetch) {
   const nodes = {};
   const removed = [];
   const document = {
+    documentElement: { setAttribute() {} },
+    head: { appendChild() {} },
     addEventListener() {},
     getElementById: id => nodes[id] || null,
     querySelector: () => null,

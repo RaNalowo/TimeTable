@@ -1,11 +1,12 @@
 from datetime import datetime, timedelta
 import random
+from secrets import token_urlsafe
 from fastapi import APIRouter, Depends, HTTPException, Header
 from pydantic import BaseModel, Field, field_validator
 from jwt import InvalidTokenError
 from sqlalchemy.orm import Session
 
-from config import MAX_FAILED, LOCK_MINUTES
+from config import HOSTED_DEMO, MAX_FAILED, LOCK_MINUTES
 from db.database import get_db
 from db.models import User, Role, Program, StudentGroup, Teacher
 from services.security import (
@@ -192,6 +193,9 @@ def create_user(data: CreateUserRequest, admin: User = Depends(require_role("adm
         default_password = "Teacher123!" if role_name == "teacher" else "Admin123!"
 
     # ================= 创建 User =================
+    if HOSTED_DEMO:
+        default_password = token_urlsafe(24)
+
     user = User(
         email=final_email,
         full_name=data.full_name,

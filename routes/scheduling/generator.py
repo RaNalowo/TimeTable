@@ -421,12 +421,14 @@ def generate(db, strategy="balanced", deadline=None):
     log.append(f"Placed: {len(placed)} entries, Failed: {len(failed)} sessions")
 
     evaluation = score_schedule(db, placed)
-    coverage = round(len(placed) / total_sessions * 100, 1) if total_sessions else 100
+    total_periods = sum(session["block_size"] for session in sessions)
+    coverage = round(len(placed) / total_periods * 100, 1)
     status = "success" if not failed else ("partial" if placed else "failed")
 
     return {
         "status": status, "placed_count": len(placed), "failed_count": len(failed),
-        "total_sessions": total_sessions, "coverage": coverage, "timed_out": timed_out,
+        "total_sessions": total_sessions, "total_periods": total_periods,
+        "coverage": coverage, "timed_out": timed_out,
         "elapsed_seconds": elapsed, "score": evaluation["score"], "score_breakdown": evaluation["breakdown"],
         "log": log, "entries": placed,
         "failed_sessions": [

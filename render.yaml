@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: unischedule-avengers-demo
+    runtime: python
+    plan: free
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python init_db.py && python -m uvicorn app:app --host 0.0.0.0 --port "$PORT"
+    healthCheckPath: /login.html
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.12
+      - key: HOSTED_DEMO
+        value: "1"
+      - key: DATABASE_URL
+        value: sqlite:////tmp/timetable-hosted.db
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

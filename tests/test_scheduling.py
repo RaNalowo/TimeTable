@@ -322,8 +322,8 @@ class SchedulingTests(unittest.TestCase):
     def test_ai_selection_changes_saved_candidate_and_records_provenance(self):
         with self.sessions() as db:
             course = db.get(Course, self.course_id)
-            course.lecture_hours = course.practice_hours = course.lab_hours = 4
-            course.total_hours = 12
+            course.lecture_hours = course.practice_hours = course.lab_hours = 2
+            course.total_hours = 6
             db.commit()
         def choose(candidates, preferences):
             self.assertGreaterEqual(len(candidates), 2)
@@ -337,6 +337,10 @@ class SchedulingTests(unittest.TestCase):
         result = response.json()
         metadata = result["generation"]
         self.assertTrue(metadata["ai_used"])
+        self.assertEqual(result["total_sessions"], 5)
+        self.assertEqual(result["total_periods"], 10)
+        self.assertEqual(result["placed_count"], 10)
+        self.assertEqual(result["coverage"], 100)
         selected = next(c for c in metadata["candidates"] if c["candidate_id"] == metadata["selection"]["candidate_id"])
         self.assertEqual(selected["score"], result["score"])
         self.assertEqual(self.request("GET", "/conflicts/scan").json()["error_count"], 0)

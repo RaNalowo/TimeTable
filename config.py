@@ -17,3 +17,4 @@ MAX_FAILED = 5
 LOCK_MINUTES = 15
 
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-6-luna")
+HOSTED_DEMO = os.environ.get("HOSTED_DEMO") == "1"

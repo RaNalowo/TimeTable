@@ -2,6 +2,7 @@ import os
 import json
 import csv
 import random
+from config import HOSTED_DEMO
 
 from db.database import Base, engine, SessionLocal
 from db.models import (
@@ -10,6 +11,11 @@ from db.models import (
     Constraint, SoftConstraint
 )
 from services.security import hash_password
+
+if HOSTED_DEMO:
+    admin_password = os.environ.get("DEMO_ADMIN_PASSWORD", "")
+    if not 16 <= len(admin_password.encode("utf-8")) <= 72:
+        raise SystemExit("Set DEMO_ADMIN_PASSWORD to a unique password between 16 and 72 UTF-8 bytes.")
 
 Base.metadata.create_all(bind=engine)
 db = SessionLocal()
@@ -87,15 +93,15 @@ def load_teachers_from_csv(path="teachers.csv"):
         return
 
     with open(path, "r", encoding="utf-8-sig") as f:
-        for row in csv.DictReader(f):
-            email = row["email"].strip().lower()
+        for index, row in enumerate(csv.DictReader(f), start=1):
+            email = f"faculty-{index}@example.test" if HOSTED_DEMO else row["email"].strip().lower()
             if db.query(Teacher).filter_by(email=email).first():
                 continue
 
             dept_id = dept_map.get(row["department"].strip())
 
             t = Teacher(
-                full_name=row["full_name"].strip(),
+                full_name=f"Demo Faculty {index}" if HOSTED_DEMO else row["full_name"].strip(),
                 email=email,
                 academic_title=row.get("academic_title", "").strip() or None,
                 department_id=dept_id,
@@ -369,7 +375,17 @@ def load_users_from_csv(path="users.csv"):
     print(f"Imported {count} users from CSV (Default passwords & Sub-groups assigned)")
 
 
-load_users_from_csv()
+if HOSTED_DEMO:
+    demo_email = "demo.admin@example.test"
+    admin = db.query(User).filter_by(email=demo_email).first()
+    if admin is None:
+        admin = User(email=demo_email, full_name="Demo Administrator",
+                     roles=[db.query(Role).filter_by(name="admin").one()])
+        db.add(admin)
+    admin.password_hash = hash_password(admin_password)
+    db.commit()
+else:
+    load_users_from_csv()
 
 db.close()
 print()

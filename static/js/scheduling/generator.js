@@ -146,12 +146,12 @@ async function runGeneration() {
 
     let msg;
     if (data.status === "success") {
-      msg = `Generated all ${data.placed_count} sessions. Review the conflict scan before approval.`;
+      msg = `Scheduled all ${data.placed_count} required class periods. Review the conflict scan before approval.`;
     } else if (data.status === "failed") {
-      msg = `Generation failed: 0/${data.total_sessions} sessions could be placed. Check data.`;
+      msg = `Generation failed: no class periods could be scheduled. Check the scheduling data.`;
     } else {
       const cov = data.coverage !== undefined ? data.coverage : "?";
-      msg = `Generated ${data.placed_count}/${data.total_sessions} sessions (${cov}% coverage). ${data.failed_count} could not be placed.`;
+      msg = `Scheduled ${data.placed_count}/${data.total_periods} class periods (${cov}% coverage). ${data.failed_count} teaching block(s) could not be placed.`;
     }
     showStatusBanner(data.status, msg);
 
@@ -189,7 +189,7 @@ function renderGeneratorScore(data) {
   const scoreClass = score >= 70 ? "" : score >= 40 ? "mid" : "low";
   const coverage = (data.coverage !== undefined) ? data.coverage : null;
   const placed = data.placed_count;
-  const total = data.total_sessions;
+  const total = data.total_periods;
 
   const breakdownHTML = data.score_breakdown.length === 0
     ? `<p style="font-size:13px;color:#888;">No active soft constraints.</p>`
@@ -203,8 +203,8 @@ function renderGeneratorScore(data) {
       `).join("");
 
   const coverageHTML = coverage === null
-    ? `<span class="score-label">/ 100 · ${placed} sessions placed</span>`
-    : `<span class="score-label">/ 100 · ${placed}/${total} sessions placed (${coverage}% coverage)</span>`;
+    ? `<span class="score-label">/ 100 · ${placed} class periods scheduled</span>`
+    : `<span class="score-label">/ 100 · ${placed}/${total} class periods scheduled (${coverage}% coverage)</span>`;
 
   box.innerHTML = `
     <div class="score-header">

@@ -1,4 +1,4 @@
-# University Timetable — Sprint 3
+# University Timetable
 
 Python/FastAPI, SQLAlchemy and SQLite, with HTML/CSS/JavaScript pages.
 
@@ -18,9 +18,10 @@ Open http://127.0.0.1:8000 and log in with the local sample account:
 `admin@sdu.edu.kz` / `Admin123!`. Stop the server with Control+C.
 If port 8000 is occupied, use `python run_demo.py --port 8001`.
 
-The demo uses **database.sprint3.db**, initialized from the current seed/CSV data
-on first run. It never migrates, clears or overwrites the older `database.db`.
-Choose database.sprint3.db in your SQLite viewer when presenting this demo.
+The demo uses **database.demo.db**, initialized from the current seed/CSV data
+on first run. For an existing compatible demo, run
+`python run_demo.py --database database.preview.db` (substitute your filename).
+Select the database printed by the runner in your SQLite viewer.
 Do not commit real database files or use the sample credentials for deployment.
 
 `python run_demo.py --prepare-only` creates the demo database without starting
@@ -35,13 +36,20 @@ the latest application against an older schema expecting it to migrate itself.
 
 ## Sprint 3 walkthrough (US12–US16)
 
+For a shared temporary demo, deploy `render.yaml` through Render Blueprints.
+Enter a unique `DEMO_ADMIN_PASSWORD` (16–72 UTF-8 bytes) and a working
+`OPENAI_API_KEY` in Render. Sign in as `demo.admin@example.test`.
+The hosted seed uses demo faculty names and skips the local account CSV.
+The free service uses temporary SQLite storage, so edits and generated
+timetables can be lost when the instance restarts or spins down.
+
 1. Prepare Data → Run Validation. Review errors and warnings.
 2. AI Generator → choose AI-assisted (requires API key) or Algorithm only → Generate Draft. Review coverage, failures, execution log, score and generation method.
 3. Explain automatic room assignment using the generated course/type/room/group rows.
 4. Schedule Grid → Re-scan Conflicts. Review Active Conflicts.
 5. Return to Optimization Score to explain the weighted preference penalties.
 
-Coverage is the percentage of required sessions that were placed. The score is
+Coverage is the percentage of required class periods that were placed. The score is
 a **soft-preference score**, not a combined proof of coverage and hard-constraint
 satisfaction. The conflict report is separate. Generation runs preflight checks
 and scans the candidate before committing it. Failed validation, an entirely
@@ -87,7 +95,7 @@ the sample schedule incorporates preferences that no teacher has submitted.
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
-node --check static/app.js
+node --check static/js/scheduling/generator.js
 node --test tests/frontend.test.cjs
 git diff --check
 ```

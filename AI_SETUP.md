@@ -47,7 +47,9 @@ python run_demo.py
 ```
 
 Сайт: http://127.0.0.1:8000. Қажет болса қайта login жаса.
-Demo `database.sprint3.db` файлын қолданады.
+Demo алғашқы іске қосылғанда `database.demo.db` файлын дайындайды.
+Егер дайын preview базасы бар болса, оны
+`python run_demo.py --database database.preview.db` арқылы аш.
 
 ## 4. Нақты AI сұрауын тексеру
 
@@ -68,7 +70,8 @@ AI-ға қалаулар мәтіні мен нұсқалардың жинақт
 ## Қате болса
 
 - `not configured`: `.env` сақта, серверді қайта қос, бетті жаңарт.
-- `rejected the API key`: кілтті жергілікті тексер.
+- `rejected the API key`: жаңа кілт жасап, `.env` ішіндегі `OPENAI_API_KEY`
+  мәнін ауыстыр да, TimeTable серверін қайта іске қос.
 - `quota or rate limit`: API балансын және limits бөлімін тексер.
 - `model access`: аккаунтыңда көрсетілген модель қолжетімді екенін тексер.
 - `timed out` немесе `Cannot connect`: интернетті тексеріп, қайта әрекет ет.

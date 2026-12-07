@@ -129,7 +129,7 @@ def choose_candidate(candidates, preferences):
             "usage": {"input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens} if usage else None,
         }
     except AuthenticationError:
-        detail = "OpenAI rejected the API key. Check the server configuration."
+        detail = "OpenAI rejected the API key. Replace OPENAI_API_KEY in the server's .env file and restart TimeTable."
     except RateLimitError:
         detail = "OpenAI quota or rate limit reached. Check API billing and limits, then retry."
     except APITimeoutError:
